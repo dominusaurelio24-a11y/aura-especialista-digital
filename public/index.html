@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Salón Aura — Miami's premier beauty salon. Book haircuts, color, nails, facials and more. Open Tuesday–Saturday 9 AM–7 PM." />
+  <title>Salón Aura — Beauty Salon Miami</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>" />
+</head>
+<body>
+
+  <!-- ======================================================
+       NAVEGACIÓN
+  ====================================================== -->
+  <nav class="nav" role="navigation" aria-label="Main navigation">
+    <div class="nav__inner">
+      <a href="#" class="nav__logo" data-i18n="nav.logo">Salón <span>Aura</span></a>
+
+      <ul class="nav__links" role="list">
+        <li><a href="#services" class="nav__link" data-i18n="nav.services">Services</a></li>
+        <li><a href="#hours"    class="nav__link" data-i18n="nav.hours">Hours</a></li>
+        <li><a href="#contact"  class="nav__link" data-i18n="nav.contact">Contact</a></li>
+      </ul>
+
+      <div class="nav__actions">
+        <div class="lang-toggle" role="group" aria-label="Language selector">
+          <button class="lang-toggle__btn active" data-lang="en" onclick="setLang('en')">EN</button>
+          <button class="lang-toggle__btn"        data-lang="es" onclick="setLang('es')">ES</button>
+        </div>
+        <button class="btn btn--primary btn--sm" onclick="openChat()" data-i18n="nav.bookNow">
+          Book Now
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ======================================================
+       HERO
+  ====================================================== -->
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero__bg" aria-hidden="true"></div>
+
+    <div class="hero__content">
+      <div class="hero__text">
+        <div class="hero__badge" aria-hidden="true">
+          <span>✨</span>
+          <span data-i18n="hero.badge">Miami's Beauty Destination</span>
+        </div>
+
+        <h1 id="hero-title" class="hero__title" data-i18n-html="hero.title">
+          Where Beauty<br><em>Meets Elegance</em>
+        </h1>
+
+        <p class="hero__subtitle" data-i18n="hero.subtitle">
+          Premium hair, nail and skin care services in the heart of Miami.
+          Book your appointment in seconds — Aura, our AI receptionist, is here 24/7.
+        </p>
+
+        <div class="hero__actions">
+          <button class="btn btn--primary btn--lg" onclick="openChat()" data-i18n="hero.ctaBook">
+            Book an Appointment
+          </button>
+          <a href="#services" class="btn btn--outline btn--lg" data-i18n="hero.ctaServices">
+            See Services
+          </a>
+        </div>
+
+        <div class="hero__info" aria-label="Quick info">
+          <div class="hero__info-item">
+            <span class="hero__info-icon" aria-hidden="true">🕐</span>
+            <span data-i18n="hero.infoHours">Tue–Sat · 9:00 AM – 7:00 PM</span>
+          </div>
+          <div class="hero__info-item">
+            <span class="hero__info-icon" aria-hidden="true">📍</span>
+            <span>2847 SW 8th Street, Miami, FL 33135</span>
+          </div>
+          <div class="hero__info-item">
+            <span class="hero__info-icon" aria-hidden="true">📞</span>
+            <span>(305) 555-0192</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat mockup visual -->
+      <div class="hero__visual" aria-hidden="true">
+        <div class="hero__card-mockup">
+          <div class="hero__card-header">
+            <div class="hero__avatar">✨</div>
+            <div class="hero__avatar-info">
+              <strong>Aura</strong>
+              <span data-i18n="hero.aiReceptionist">AI Receptionist</span>
+            </div>
+            <span class="hero__status" data-i18n="hero.online">Online</span>
+          </div>
+          <div class="chat-preview">
+            <div class="chat-bubble chat-bubble--aura" data-i18n="hero.chatGreeting">
+              Hi! I'm Aura 👋 I can help you book a service, check availability or answer any questions about the salon.
+            </div>
+            <div class="chat-bubble chat-bubble--client" data-i18n="hero.chatClient">
+              I'd like to book a haircut for Saturday
+            </div>
+            <div class="chat-typing" aria-label="Aura is typing">
+              <div class="typing-dot"></div>
+              <div class="typing-dot"></div>
+              <div class="typing-dot"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================
+       SERVICIOS
+  ====================================================== -->
+  <section id="services" class="services-section" aria-labelledby="services-title">
+    <div class="container">
+      <div class="section-header">
+        <span class="eyebrow" data-i18n="services.eyebrow">Our Services</span>
+        <h2 id="services-title" data-i18n="services.title">Everything You Need,<br>Under One Roof</h2>
+        <p data-i18n="services.subtitle">
+          Six premium services, expert staff, and flexible scheduling.
+          Book any service directly from chat.
+        </p>
+      </div>
+
+      <div class="grid-services" role="list">
+
+        <!-- Corte de cabello -->
+        <article class="service-card" role="listitem">
+          <div class="service-card__icon" aria-hidden="true">✂️</div>
+          <h3 class="service-card__name" data-i18n="service.haircut.name">Haircut</h3>
+          <p class="service-card__desc" data-i18n="service.haircut.desc">
+            Precision cut tailored to your face shape and style. Includes wash and blow-dry.
+          </p>
+          <div class="service-card__meta">
+            <span class="service-card__duration">
+              <span aria-hidden="true">⏱</span>
+              <span data-i18n="service.haircut.duration">60 min</span>
+            </span>
+            <div class="service-card__price-wrap" style="margin-left:auto; text-align:right;">
+              <span class="service-card__price">$55</span>
+              <span class="service-card__price-from" data-i18n="services.from">from</span>
+            </div>
+          </div>
+          <button class="service-card__book-btn" onclick="openChat('haircut')" data-i18n="services.bookBtn">
+            Book Haircut
+          </button>
+        </article>
+
+        <!-- Color -->
+        <article class="service-card" role="listitem">
+          <div class="service-card__icon" aria-hidden="true">🎨</div>
+          <h3 class="service-card__name" data-i18n="service.color.name">Color &amp; Highlights</h3>
+          <p class="service-card__desc" data-i18n="service.color.desc">
+            Full color, balayage or highlights using ammonia-free professional products.
+          </p>
+          <div class="service-card__meta">
+            <span class="service-card__duration">
+              <span aria-hidden="true">⏱</span>
+              <span data-i18n="service.color.duration">120 min</span>
+            </span>
+            <div class="service-card__price-wrap" style="margin-left:auto; text-align:right;">
+              <span class="service-card__price">$95</span>
+              <span class="service-card__price-from" data-i18n="services.from">from</span>
+            </div>
+          </div>
+          <button class="service-card__book-btn" onclick="openChat('color')" data-i18n="services.bookColorBtn">
+            Book Color
+          </button>
+        </article>
+
+        <!-- Manicura -->
+        <article class="service-card" role="listitem">
+          <div class="service-card__icon" aria-hidden="true">💅</div>
+          <h3 class="service-card__name" data-i18n="service.manicure.name">Manicure</h3>
+          <p class="service-card__desc" data-i18n="service.manicure.desc">
+            Classic or gel manicure with cuticle care, shaping and your choice of polish.
+          </p>
+          <div class="service-card__meta">
+            <span class="service-card__duration">
+              <span aria-hidden="true">⏱</span>
+              <span data-i18n="service.manicure.duration">45 min</span>
+            </span>
+            <div class="service-card__price-wrap" style="margin-left:auto; text-align:right;">
+              <span class="service-card__price">$35</span>
+              <span class="service-card__price-from" data-i18n="services.from">from</span>
+            </div>
+          </div>
+          <button class="service-card__book-btn" onclick="openChat('manicure')" data-i18n="services.bookManicureBtn">
+            Book Manicure
+          </button>
+        </article>
+
+        <!-- Pedicura -->
+        <article class="service-card" role="listitem">
+          <div class="service-card__icon" aria-hidden="true">🦶</div>
+          <h3 class="service-card__name" data-i18n="service.pedicure.name">Pedicure</h3>
+          <p class="service-card__desc" data-i18n="service.pedicure.desc">
+            Relaxing foot soak, exfoliation, massage and polish. Pure self-care.
+          </p>
+          <div class="service-card__meta">
+            <span class="service-card__duration">
+              <span aria-hidden="true">⏱</span>
+              <span data-i18n="service.pedicure.duration">60 min</span>
+            </span>
+            <div class="service-card__price-wrap" style="margin-left:auto; text-align:right;">
+              <span class="service-card__price">$45</span>
+              <span class="service-card__price-from" data-i18n="services.from">from</span>
+            </div>
+          </div>
+          <button class="service-card__book-btn" onclick="openChat('pedicure')" data-i18n="services.bookPedicureBtn">
+            Book Pedicure
+          </button>
+        </article>
+
+        <!-- Facial -->
+        <article class="service-card" role="listitem">
+          <div class="service-card__icon" aria-hidden="true">🌿</div>
+          <h3 class="service-card__name" data-i18n="service.facial.name">Facial</h3>
+          <p class="service-card__desc" data-i18n="service.facial.desc">
+            Deep cleansing facial with steam, extraction and hydrating mask. Glowing results.
+          </p>
+          <div class="service-card__meta">
+            <span class="service-card__duration">
+              <span aria-hidden="true">⏱</span>
+              <span data-i18n="service.facial.duration">75 min</span>
+            </span>
+            <div class="service-card__price-wrap" style="margin-left:auto; text-align:right;">
+              <span class="service-card__price">$70</span>
+              <span class="service-card__price-from" data-i18n="services.from">from</span>
+            </div>
+          </div>
+          <button class="service-card__book-btn" onclick="openChat('facial')" data-i18n="services.bookFacialBtn">
+            Book Facial
+          </button>
+        </article>
+
+        <!-- Peinado -->
+        <article class="service-card" role="listitem">
+          <div class="service-card__icon" aria-hidden="true">💫</div>
+          <h3 class="service-card__name" data-i18n="service.blowout.name">Blowout &amp; Style</h3>
+          <p class="service-card__desc" data-i18n="service.blowout.desc">
+            Wash, blow-dry and style for any occasion — straight, wavy or curly.
+          </p>
+          <div class="service-card__meta">
+            <span class="service-card__duration">
+              <span aria-hidden="true">⏱</span>
+              <span data-i18n="service.blowout.duration">45 min</span>
+            </span>
+            <div class="service-card__price-wrap" style="margin-left:auto; text-align:right;">
+              <span class="service-card__price">$40</span>
+              <span class="service-card__price-from" data-i18n="services.from">from</span>
+            </div>
+          </div>
+          <button class="service-card__book-btn" onclick="openChat('blowout')" data-i18n="services.bookBlowoutBtn">
+            Book Blowout
+          </button>
+        </article>
+
+      </div><!-- /.grid-services -->
+    </div>
+  </section>
+
+  <!-- ======================================================
+       HORARIOS Y CONTACTO
+  ====================================================== -->
+  <section id="hours" class="info-section" aria-labelledby="hours-title">
+    <div class="container">
+      <div class="info-grid">
+
+        <!-- Horarios -->
+        <div class="info-block">
+          <h3 id="hours-title" data-i18n="hours.title">Hours</h3>
+          <ul class="hours-list" role="list" aria-label="Business hours">
+            <li class="hours-item hours-item--closed">
+              <span class="hours-item__day" data-i18n="hours.monday">Monday</span>
+              <span class="hours-item__time" data-i18n="hours.closed">Closed</span>
+            </li>
+            <li class="hours-item">
+              <span class="hours-item__day" data-i18n="hours.tuesday">Tuesday</span>
+              <span class="hours-item__time">9:00 AM – 7:00 PM</span>
+            </li>
+            <li class="hours-item">
+              <span class="hours-item__day" data-i18n="hours.wednesday">Wednesday</span>
+              <span class="hours-item__time">9:00 AM – 7:00 PM</span>
+            </li>
+            <li class="hours-item">
+              <span class="hours-item__day" data-i18n="hours.thursday">Thursday</span>
+              <span class="hours-item__time">9:00 AM – 7:00 PM</span>
+            </li>
+            <li class="hours-item">
+              <span class="hours-item__day" data-i18n="hours.friday">Friday</span>
+              <span class="hours-item__time">9:00 AM – 7:00 PM</span>
+            </li>
+            <li class="hours-item">
+              <span class="hours-item__day" data-i18n="hours.saturday">Saturday</span>
+              <span class="hours-item__time">9:00 AM – 7:00 PM</span>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Contacto -->
+        <div id="contact" class="info-block">
+          <h3 data-i18n="contact.title">Find Us</h3>
+          <ul class="contact-list" role="list">
+            <li class="contact-item">
+              <div class="contact-item__icon" aria-hidden="true">📍</div>
+              <div>
+                <div class="contact-item__label" data-i18n="contact.addressLabel">Address</div>
+                <div class="contact-item__value">
+                  2847 SW 8th Street<br>Miami, FL 33135
+                </div>
+              </div>
+            </li>
+            <li class="contact-item">
+              <div class="contact-item__icon" aria-hidden="true">📞</div>
+              <div>
+                <div class="contact-item__label" data-i18n="contact.phoneLabel">Phone</div>
+                <div class="contact-item__value">
+                  <a href="tel:+13055550192" style="color:inherit;">(305) 555-0192</a>
+                </div>
+              </div>
+            </li>
+            <li class="contact-item">
+              <div class="contact-item__icon" aria-hidden="true">💬</div>
+              <div>
+                <div class="contact-item__label" data-i18n="contact.chatLabel">Chat with Aura</div>
+                <div class="contact-item__value" data-i18n="contact.chatDesc">
+                  Available 24/7 — ask anything or book your appointment right here.
+                </div>
+              </div>
+            </li>
+          </ul>
+
+          <button
+            class="btn btn--primary"
+            onclick="openChat()"
+            style="margin-top: 2rem; width: 100%;"
+            data-i18n="contact.chatBtn"
+          >
+            Chat with Aura
+          </button>
+        </div>
+
+      </div><!-- /.info-grid -->
+    </div>
+  </section>
+
+  <!-- ======================================================
+       FOOTER
+  ====================================================== -->
+  <footer class="footer" role="contentinfo">
+    <div class="footer__inner">
+      <span class="footer__brand">Salón <span>Aura</span></span>
+      <span class="footer__copy" data-i18n="footer.copy">
+        © 2026 Salón Aura · Fictional business for demo purposes
+      </span>
+      <nav class="footer__links" aria-label="Footer navigation">
+        <a href="dashboard.html" class="footer__link" data-i18n="footer.dashboard">Operator Dashboard</a>
+        <a href="#" class="footer__link" data-i18n="footer.privacy">Privacy</a>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- ======================================================
+       CHAT WIDGET (placeholder — se implementa en Sesión 4)
+  ====================================================== -->
+  <div id="chat-root" aria-live="polite" aria-label="Chat with Aura"></div>
+
+  <!-- Scripts -->
+  <script>
+    // ── i18n mínimo para Sesión 1 ─────────────────────────────
+    const TRANSLATIONS = {
+      en: {
+        'nav.logo': '',             // kept as HTML
+        'nav.services': 'Services',
+        'nav.hours': 'Hours',
+        'nav.contact': 'Contact',
+        'nav.bookNow': 'Book Now',
+        'hero.badge': "Miami's Beauty Destination",
+        'hero.subtitle': "Premium hair, nail and skin care services in the heart of Miami. Book your appointment in seconds — Aura, our AI receptionist, is here 24/7.",
+        'hero.ctaBook': 'Book an Appointment',
+        'hero.ctaServices': 'See Services',
+        'hero.infoHours': 'Tue–Sat · 9:00 AM – 7:00 PM',
+        'hero.aiReceptionist': 'AI Receptionist',
+        'hero.online': 'Online',
+        'hero.chatGreeting': "Hi! I'm Aura 👋 I can help you book a service, check availability or answer any questions about the salon.",
+        'hero.chatClient': "I'd like to book a haircut for Saturday",
+        'services.eyebrow': 'Our Services',
+        'services.title': 'Everything You Need,\nUnder One Roof',
+        'services.subtitle': 'Six premium services, expert staff, and flexible scheduling. Book any service directly from chat.',
+        'services.from': 'from',
+        'services.bookBtn': 'Book Haircut',
+        'services.bookColorBtn': 'Book Color',
+        'services.bookManicureBtn': 'Book Manicure',
+        'services.bookPedicureBtn': 'Book Pedicure',
+        'services.bookFacialBtn': 'Book Facial',
+        'services.bookBlowoutBtn': 'Book Blowout',
+        'service.haircut.name': 'Haircut',
+        'service.haircut.desc': 'Precision cut tailored to your face shape and style. Includes wash and blow-dry.',
+        'service.haircut.duration': '60 min',
+        'service.color.name': 'Color & Highlights',
+        'service.color.desc': 'Full color, balayage or highlights using ammonia-free professional products.',
+        'service.color.duration': '120 min',
+        'service.manicure.name': 'Manicure',
+        'service.manicure.desc': 'Classic or gel manicure with cuticle care, shaping and your choice of polish.',
+        'service.manicure.duration': '45 min',
+        'service.pedicure.name': 'Pedicure',
+        'service.pedicure.desc': 'Relaxing foot soak, exfoliation, massage and polish. Pure self-care.',
+        'service.pedicure.duration': '60 min',
+        'service.facial.name': 'Facial',
+        'service.facial.desc': 'Deep cleansing facial with steam, extraction and hydrating mask. Glowing results.',
+        'service.facial.duration': '75 min',
+        'service.blowout.name': 'Blowout & Style',
+        'service.blowout.desc': 'Wash, blow-dry and style for any occasion — straight, wavy or curly.',
+        'service.blowout.duration': '45 min',
+        'hours.title': 'Hours',
+        'hours.monday': 'Monday',
+        'hours.tuesday': 'Tuesday',
+        'hours.wednesday': 'Wednesday',
+        'hours.thursday': 'Thursday',
+        'hours.friday': 'Friday',
+        'hours.saturday': 'Saturday',
+        'hours.closed': 'Closed',
+        'contact.title': 'Find Us',
+        'contact.addressLabel': 'Address',
+        'contact.phoneLabel': 'Phone',
+        'contact.chatLabel': 'Chat with Aura',
+        'contact.chatDesc': 'Available 24/7 — ask anything or book your appointment right here.',
+        'contact.chatBtn': 'Chat with Aura',
+        'footer.copy': '© 2026 Salón Aura · Fictional business for demo purposes',
+        'footer.dashboard': 'Operator Dashboard',
+        'footer.privacy': 'Privacy',
+      },
+      es: {
+        'nav.services': 'Servicios',
+        'nav.hours': 'Horario',
+        'nav.contact': 'Contacto',
+        'nav.bookNow': 'Reservar',
+        'hero.badge': 'El Destino de Belleza en Miami',
+        'hero.subtitle': 'Servicios premium de cabello, uñas y piel en el corazón de Miami. Reserva tu cita en segundos — Aura, nuestra recepcionista IA, está disponible 24/7.',
+        'hero.ctaBook': 'Reservar Cita',
+        'hero.ctaServices': 'Ver Servicios',
+        'hero.infoHours': 'Mar–Sáb · 9:00 AM – 7:00 PM',
+        'hero.aiReceptionist': 'Recepcionista IA',
+        'hero.online': 'En línea',
+        'hero.chatGreeting': '¡Hola! Soy Aura 👋 Puedo ayudarte a reservar un servicio, verificar disponibilidad o responder cualquier pregunta sobre el salón.',
+        'hero.chatClient': 'Quisiera reservar un corte para el sábado',
+        'services.eyebrow': 'Nuestros Servicios',
+        'services.title': 'Todo lo que Necesitas,\nen un Solo Lugar',
+        'services.subtitle': 'Seis servicios premium, personal experto y horarios flexibles. Reserva cualquier servicio directamente desde el chat.',
+        'services.from': 'desde',
+        'services.bookBtn': 'Reservar Corte',
+        'services.bookColorBtn': 'Reservar Color',
+        'services.bookManicureBtn': 'Reservar Manicura',
+        'services.bookPedicureBtn': 'Reservar Pedicura',
+        'services.bookFacialBtn': 'Reservar Facial',
+        'services.bookBlowoutBtn': 'Reservar Peinado',
+        'service.haircut.name': 'Corte de Cabello',
+        'service.haircut.desc': 'Corte de precisión adaptado a la forma de tu rostro y tu estilo. Incluye lavado y secado.',
+        'service.haircut.duration': '60 min',
+        'service.color.name': 'Color y Mechas',
+        'service.color.desc': 'Color completo, balayage o mechas con productos profesionales sin amoníaco.',
+        'service.color.duration': '120 min',
+        'service.manicure.name': 'Manicura',
+        'service.manicure.desc': 'Manicura clásica o de gel con cuidado de cutículas, lima y esmalte a tu elección.',
+        'service.manicure.duration': '45 min',
+        'service.pedicure.name': 'Pedicura',
+        'service.pedicure.desc': 'Baño relajante de pies, exfoliación, masaje y esmalte. Puro autocuidado.',
+        'service.pedicure.duration': '60 min',
+        'service.facial.name': 'Facial',
+        'service.facial.desc': 'Limpieza facial profunda con vapor, extracción y mascarilla hidratante. Resultado luminoso.',
+        'service.facial.duration': '75 min',
+        'service.blowout.name': 'Peinado',
+        'service.blowout.desc': 'Lavado, secado y peinado para cualquier ocasión — liso, ondulado o rizado.',
+        'service.blowout.duration': '45 min',
+        'hours.title': 'Horario',
+        'hours.monday': 'Lunes',
+        'hours.tuesday': 'Martes',
+        'hours.wednesday': 'Miércoles',
+        'hours.thursday': 'Jueves',
+        'hours.friday': 'Viernes',
+        'hours.saturday': 'Sábado',
+        'hours.closed': 'Cerrado',
+        'contact.title': 'Visítanos',
+        'contact.addressLabel': 'Dirección',
+        'contact.phoneLabel': 'Teléfono',
+        'contact.chatLabel': 'Chatea con Aura',
+        'contact.chatDesc': 'Disponible 24/7 — pregunta lo que quieras o reserva tu cita aquí mismo.',
+        'contact.chatBtn': 'Chatear con Aura',
+        'footer.copy': '© 2026 Salón Aura · Negocio ficticio para propósitos de demo',
+        'footer.dashboard': 'Panel de Operadora',
+        'footer.privacy': 'Privacidad',
+      }
+    };
+
+    let currentLang = 'en';
+
+    function setLang(lang) {
+      currentLang = lang;
+      const t = TRANSLATIONS[lang];
+
+      // Update text nodes
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.dataset.i18n;
+        if (t[key] !== undefined) el.textContent = t[key];
+      });
+
+      // Update lang toggle buttons
+      document.querySelectorAll('.lang-toggle__btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.lang === lang);
+      });
+
+      // Update html lang attribute
+      document.documentElement.lang = lang;
+    }
+
+    // Chat widget placeholder (Sesión 4)
+    function openChat(service) {
+      const msg = service
+        ? (currentLang === 'es'
+            ? `Quiero reservar: ${service}`
+            : `I'd like to book: ${service}`)
+        : null;
+      // Will be wired to chat.js in Session 4
+      alert(currentLang === 'es'
+        ? '💬 El chat con Aura estará disponible muy pronto. ¡Estamos construyendo algo especial!'
+        : '💬 Chat with Aura coming soon. We\'re building something special!');
+    }
+  </script>
+
+</body>
+</html>
