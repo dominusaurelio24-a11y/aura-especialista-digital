@@ -1,0 +1,742 @@
+/**
+ * agent.js — Aura rule-based agent + intent detection
+ *
+ * Responsibilities:
+ *   1. detectIntent(message)      → intent string
+ *   2. detectLang(message)        → 'en' | 'es'
+ *   3. processMessage(message, conversationState, bookingModule) → { reply, state }
+ *
+ * The agent is STATELESS per turn: all conversation state lives in the
+ * `conversationState` object the caller keeps and passes back each turn.
+ * This makes it usable in both the browser and Node backend without shared globals.
+ *
+ * Used by: browser (script tag, after catalog.js + booking.js) and Node (require).
+ * No ES module syntax.
+ */
+
+(function (root, factory) {
+  if (typeof module !== 'undefined' && module.exports) {
+    var catalog = require('./catalog.js');
+    module.exports = factory(catalog);
+  } else {
+    root.AuraAgent = factory(root.AuraCatalog);
+  }
+}(typeof self !== 'undefined' ? self : this, function (catalog) {
+
+  'use strict';
+
+  // ── Intent patterns ───────────────────────────────────────────────────────
+  // Each entry: { intent, patterns: [regex] }
+  // Evaluated in order; first match wins.
+
+  var INTENT_RULES = [
+    {
+      intent: 'cancel',
+      patterns: [
+        /\bcancell?\b/i,
+        /\bcancelar\b/i,
+        /\bcancel(ar)?\s+(mi|my|la|the)?\s*(cita|appointment|reserva|booking)/i,
+        /\beliminar\s+(mi|la)?\s*(cita|reserva)/i,
+        /\bdelete\s+(my\s+)?(appointment|booking)/i,
+        /\bquiero\s+cancelar/i,
+        /\bi\s+want\s+to\s+cancel/i,
+        /\bneed\s+to\s+cancel/i,
+        /\bnecesito\s+cancelar/i,
+      ],
+    },
+    {
+      intent: 'reschedule',
+      patterns: [
+        /\breschedul/i,
+        /\bcambiar\s+(la\s+)?(fecha|hora|cita|reserva)/i,
+        /\bmover\s+(la\s+)?(cita|reserva)/i,
+        /\bcambio\s+de\s+(hora|fecha)/i,
+        /\bmove\s+(my\s+)?(appointment|booking)/i,
+        /\bchange\s+(my\s+)?(appointment|booking|date|time)/i,
+        /\bquiero\s+cambiar\s+(mi\s+)?(cita|reserva)/i,
+        /\bi\s+need\s+to\s+(move|change|reschedule)/i,
+        /\bnecesito\s+(cambiar|mover)\s+(mi\s+)?(cita|reserva)/i,
+      ],
+    },
+    {
+      intent: 'book',
+      patterns: [
+        /\b(book|reserve|schedule|make)\s+an?\s+(appointment|booking|reserv)/i,
+        /\b(book|reserve|schedule)\b/i,
+        /\bmake\s+an?\s+appointment/i,
+        /\bi\s+(want|would like|need|'d like)\s+to\s+(book|schedule|reserve|get)/i,
+        /\b(reservar|agendar|hacer|pedir)\s+(una?\s+)?(cita|reserva|turno)/i,
+        /\bquiero\s+(una?\s+)?(cita|reserva|turno|corte|color|manicura|pedicura|facial|peinado)/i,
+        /\bme\s+gustar[íi]a\s+(reservar|agendar|una?\s+cita)/i,
+        /\bnecesito\s+(una?\s+)?(cita|turno)/i,
+        /\bpuedo\s+(reservar|agendar|hacer\s+una\s+cita)/i,
+        /\bcan\s+i\s+(book|schedule|reserve|get\s+an\s+appointment)/i,
+        /\bturno\b/i,
+        /\bappointment\b/i,
+      ],
+    },
+    {
+      intent: 'human',
+      patterns: [
+        /\b(speak|talk|chat)\s+(to|with)\s+(a\s+)?(human|person|someone|agent|staff|employee)/i,
+        /\b(hablar|habla)\s+con\s+(una?\s+)?(persona|humano|empleado|encargado|dueño)/i,
+        /\btransfer(ir)?\s+(me\s+)?(to\s+a\s+human|con\s+alguien)/i,
+        /\bquiero\s+hablar\s+con\s+(alguien|una\s+persona)/i,
+        /\bneed\s+(a\s+)?(human|person|someone)\b/i,
+        /\bcomunicarme\s+con\s+alguien/i,
+        /\bpas[ae](rme|me)\s+(con\s+alguien|a\s+un\s+humano)/i,
+        /\bcontact\s+(the\s+)?(salon|staff|owner)\b/i,
+      ],
+    },
+    {
+      intent: 'faq',
+      patterns: [
+        // prices
+        /\b(how much|what('s| is|'s the)\s+the?\s+price|cost|precio|cuánto\s+(cuesta|vale|cobran))/i,
+        /\bprice(s)?\b/i,
+        /\bprecios?\b/i,
+        // services
+        /\b(what\s+(services?|do\s+you\s+offer|do\s+you\s+have)|servicios?|qué\s+(hacen|ofrecen|tienen))/i,
+        /\bdo\s+you\s+(do|offer|have)\b/i,
+        // duration
+        /\b(how long|cuánto\s+tiempo|duración|dura|takes?|tarda)/i,
+        // hours
+        /\b(hours?|horario|hora(s)?\s+de\s+atención|open|cierra|abre|schedule|when\s+(are\s+you\s+open|do\s+you\s+open))/i,
+        /\b(what\s+time|a\s+qué\s+hora)\b/i,
+        // location
+        /\b(where|address|ubicación|dirección|cómo\s+llegar|how\s+to\s+get\s+there)\b/i,
+        /\b(location|dónde\s+(están|quedan|queda|es))\b/i,
+        // phone
+        /\b(phone|teléfono|número|llamar|contact\s+(info|number))\b/i,
+        // staff
+        /\b(who\s+(does|works|is)|quién\s+(hace|trabaja|atiende))\b/i,
+        // specific services by name
+        /\b(haircut|corte|color|highlights|mechas|manicure|manicura|pedicure|pedicura|facial|blowout|peinado)\b/i,
+      ],
+    },
+    {
+      intent: 'other',
+      patterns: [/.*/],   // catch-all — always last
+    },
+  ];
+
+  // ── Language detection ────────────────────────────────────────────────────
+
+  var ES_MARKERS = [
+    /\b(hola|gracias|por\s+favor|buenos?\s+(días|tardes|noches)|quiero|necesito|puedo|cómo|cuándo|dónde|qué|cuánto|tengo|hacer|me\s+gustaría|hay|están|tienen)\b/i,
+    /[áéíóúüñ¿¡]/,
+    /\b(una?|el|la|los|las|de|del|con|para|que|se|mi|tu|su)\b/i,
+  ];
+
+  /**
+   * Detect the language of a message.
+   * Returns 'es' if two or more Spanish markers match, otherwise 'en'.
+   */
+  function detectLang(message) {
+    var hits = ES_MARKERS.filter(function (re) { return re.test(message); }).length;
+    return hits >= 2 ? 'es' : 'en';
+  }
+
+  // ── Intent detection ──────────────────────────────────────────────────────
+
+  /**
+   * Detect intent from a user message.
+   * Returns one of: 'faq' | 'book' | 'reschedule' | 'cancel' | 'human' | 'other'
+   */
+  function detectIntent(message) {
+    var msg = (message || '').trim();
+    for (var i = 0; i < INTENT_RULES.length; i++) {
+      var rule = INTENT_RULES[i];
+      for (var j = 0; j < rule.patterns.length; j++) {
+        if (rule.patterns[j].test(msg)) {
+          return rule.intent;
+        }
+      }
+    }
+    return 'other';
+  }
+
+  // ── Service extraction helpers ────────────────────────────────────────────
+
+  var SERVICE_ALIASES = {
+    haircut:  [/\b(haircut|corte|cut|pelo|cabello|hair)\b/i],
+    color:    [/\b(color(ing)?|colour|highlights?|mechas|balayage|tinte|tint|dye)\b/i],
+    manicure: [/\b(manicure|manicura|nails?|uñas)\b/i],
+    pedicure: [/\b(pedicure|pedicura|feet|foot|pies)\b/i],
+    facial:   [/\b(facial|face|rostro|cara|skin)\b/i],
+    blowout:  [/\b(blowout|blow.?dry|blow|peinado|secado|style|styling)\b/i],
+  };
+
+  function extractService(message) {
+    var msg = message || '';
+    var ids = Object.keys(SERVICE_ALIASES);
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      var aliases = SERVICE_ALIASES[id];
+      for (var j = 0; j < aliases.length; j++) {
+        if (aliases[j].test(msg)) return id;
+      }
+    }
+    return null;
+  }
+
+  // Date/time extraction helpers (simple patterns for demo)
+  function extractDate(message) {
+    // ISO date YYYY-MM-DD
+    var iso = message.match(/(\d{4}-\d{2}-\d{2})/);
+    if (iso) return iso[1];
+    return null;
+  }
+
+  function extractTime(message) {
+    // HH:MM or H:MM or "10 am" / "10am"
+    var t1 = message.match(/\b(\d{1,2}):(\d{2})\b/);
+    if (t1) {
+      return pad(parseInt(t1[1], 10)) + ':' + t1[2];
+    }
+    var t2 = message.match(/\b(\d{1,2})\s*(am|pm)\b/i);
+    if (t2) {
+      var h = parseInt(t2[1], 10);
+      if (t2[2].toLowerCase() === 'pm' && h < 12) h += 12;
+      if (t2[2].toLowerCase() === 'am' && h === 12) h = 0;
+      return pad(h) + ':00';
+    }
+    return null;
+  }
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  // ── Reply builders ────────────────────────────────────────────────────────
+
+  var R = {
+    en: {
+      greeting:        "Hi! I'm **Aura** ✨, the digital receptionist of Salón Aura. How can I help you today?",
+      faqServices:     "We offer six services: **Haircut** ($55 · 60 min), **Color & Highlights** ($95 · 120 min), **Manicure** ($35 · 45 min), **Pedicure** ($45 · 60 min), **Facial** ($70 · 75 min) and **Blowout & Style** ($40 · 45 min).",
+      faqHours:        "We're open **Tuesday – Saturday, 9:00 AM – 7:00 PM**. Closed Sunday and Monday.",
+      faqAddress:      "You'll find us at **2847 SW 8th Street, Miami, FL 33135**. Phone: (305) 555-0192.",
+      faqPhone:        "Our number is **(305) 555-0192**. You can also book right here in the chat!",
+      askService:      "I'd love to help you book! Which service would you like? Haircut, Color, Manicure, Pedicure, Facial or Blowout?",
+      askDate:         "What date works for you? (e.g. 2026-12-05)",
+      askTime:         "What time would you prefer? Available slots are every 30 minutes from 9:00 AM to 7:00 PM.",
+      askName:         "Almost there! What name should I put the booking under?",
+      confirmBooking:  function (b, svc, lang) {
+        return '✅ **Booking confirmed!**\n\n' +
+          '- **Service:** ' + svc.name.en + '\n' +
+          '- **Date:** ' + b.date + '\n' +
+          '- **Time:** ' + b.time + '\n' +
+          '- **Staff:** ' + b.staffId.charAt(0).toUpperCase() + b.staffId.slice(1) + '\n' +
+          '- **Name:** ' + b.clientName + '\n\n' +
+          'See you then! 💜';
+      },
+      slotTaken:       "That slot is already taken. Here are the nearest available options:",
+      slotTakenNone:   "Sorry, no slots are available in the next 7 days for that service. Please call us at (305) 555-0192.",
+      cancelAskName:   "Sure! What name and date is the appointment under?",
+      cancelDone:      function (b, svc) {
+        return '✅ Your **' + svc.name.en + '** appointment on **' + b.date + ' at ' + b.time + '** has been cancelled.';
+      },
+      cancelNotFound:  "I couldn't find an active booking under that name. Could you double-check the name or date?",
+      rescheduleAskNew:"What new date and time would you like? (e.g. 2026-12-06 at 11:00)",
+      rescheduleDone:  function (b, svc) {
+        return '✅ Rescheduled! Your new **' + svc.name.en + '** appointment:\n\n' +
+          '- **Date:** ' + b.date + '\n- **Time:** ' + b.time + '\n- **Staff:** ' + b.staffId.charAt(0).toUpperCase() + b.staffId.slice(1);
+      },
+      humanHandoff:    "Of course! I'm flagging this conversation for one of our team members. We'll be with you shortly. 🧡",
+      dontKnow:        "I'm not sure about that — it's outside what I can help with. Would you like me to connect you with one of our staff members?",
+      closed:          "The salon is closed on that day (we're open Tuesday–Saturday). Would you like to pick another date?",
+      svcNotFound:     "I didn't catch which service you'd like. We offer: Haircut, Color, Manicure, Pedicure, Facial or Blowout.",
+      altSlots:        function (slots) {
+        return slots.map(function (s) {
+          return '• ' + s.date + ' at ' + s.time + ' with ' + s.staffName;
+        }).join('\n');
+      },
+    },
+    es: {
+      greeting:        "¡Hola! Soy **Aura** ✨, la recepcionista digital del Salón Aura. ¿En qué te puedo ayudar hoy?",
+      faqServices:     "Ofrecemos seis servicios: **Corte de Cabello** ($55 · 60 min), **Color y Mechas** ($95 · 120 min), **Manicura** ($35 · 45 min), **Pedicura** ($45 · 60 min), **Facial** ($70 · 75 min) y **Peinado** ($40 · 45 min).",
+      faqHours:        "Atendemos de **martes a sábado, 9:00 AM – 7:00 PM**. Cerrado domingo y lunes.",
+      faqAddress:      "Estamos en **2847 SW 8th Street, Miami, FL 33135**. Teléfono: (305) 555-0192.",
+      faqPhone:        "Nuestro número es **(305) 555-0192**. ¡También puedes reservar aquí mismo en el chat!",
+      askService:      "¡Con gusto te ayudo a reservar! ¿Qué servicio deseas? Corte, Color, Manicura, Pedicura, Facial o Peinado.",
+      askDate:         "¿Qué fecha te queda bien? (ej. 2026-12-05)",
+      askTime:         "¿A qué hora prefieres? Los turnos están disponibles cada 30 minutos de 9:00 AM a 7:00 PM.",
+      askName:         "¡Ya casi! ¿A nombre de quién hago la reserva?",
+      confirmBooking:  function (b, svc) {
+        return '✅ **¡Cita confirmada!**\n\n' +
+          '- **Servicio:** ' + svc.name.es + '\n' +
+          '- **Fecha:** ' + b.date + '\n' +
+          '- **Hora:** ' + b.time + '\n' +
+          '- **Estilista:** ' + b.staffId.charAt(0).toUpperCase() + b.staffId.slice(1) + '\n' +
+          '- **Nombre:** ' + b.clientName + '\n\n' +
+          '¡Te esperamos! 💜';
+      },
+      slotTaken:       "Ese turno ya está ocupado. Aquí tienes las opciones más próximas disponibles:",
+      slotTakenNone:   "Lo sentimos, no hay turnos disponibles en los próximos 7 días para ese servicio. Por favor llámanos al (305) 555-0192.",
+      cancelAskName:   "¡Claro! ¿A nombre de quién y en qué fecha está la cita?",
+      cancelDone:      function (b, svc) {
+        return '✅ Tu cita de **' + svc.name.es + '** del **' + b.date + ' a las ' + b.time + '** ha sido cancelada.';
+      },
+      cancelNotFound:  "No encontré una cita activa con ese nombre. ¿Podrías verificar el nombre o la fecha?",
+      rescheduleAskNew:"¿A qué nueva fecha y hora quieres cambiarla? (ej. 2026-12-06 a las 11:00)",
+      rescheduleDone:  function (b, svc) {
+        return '✅ ¡Reagendado! Tu nueva cita de **' + svc.name.es + '**:\n\n' +
+          '- **Fecha:** ' + b.date + '\n- **Hora:** ' + b.time + '\n- **Estilista:** ' + b.staffId.charAt(0).toUpperCase() + b.staffId.slice(1);
+      },
+      humanHandoff:    "¡Por supuesto! Voy a marcar esta conversación para que uno de nuestros colaboradores te atienda. Estaremos contigo en breve. 🧡",
+      dontKnow:        "No tengo información sobre eso. ¿Te gustaría que te comunique con uno de nuestros colaboradores?",
+      closed:          "El salón está cerrado ese día (abrimos de martes a sábado). ¿Deseas elegir otra fecha?",
+      svcNotFound:     "No entendí qué servicio deseas. Ofrecemos: Corte, Color, Manicura, Pedicura, Facial o Peinado.",
+      altSlots:        function (slots) {
+        return slots.map(function (s) {
+          return '• ' + s.date + ' a las ' + s.time + ' con ' + s.staffName;
+        }).join('\n');
+      },
+    },
+  };
+
+  // ── FAQ handler ───────────────────────────────────────────────────────────
+
+  function handleFaq(message, lang) {
+    var msg = message.toLowerCase();
+    var t = R[lang];
+
+    // Price / services list
+    if (/price|cost|how much|cuánto|precio|vale|cobra/.test(msg) ||
+        /service|what do you|qué (hacen|ofrecen|tienen|servicios)/.test(msg)) {
+      return t.faqServices;
+    }
+
+    // Specific service info
+    var svcId = extractService(message);
+    if (svcId) {
+      var svc = catalog.getService(svcId);
+      if (svc) {
+        if (lang === 'es') {
+          return '**' + svc.name.es + '**: ' + svc.description.es +
+            ' — $' + svc.priceUSD + ' USD, ' + svc.durationMin + ' min.';
+        }
+        return '**' + svc.name.en + '**: ' + svc.description.en +
+          ' — $' + svc.priceUSD + ' USD, ' + svc.durationMin + ' min.';
+      }
+    }
+
+    // Hours
+    if (/hour|horario|open|cierra|abre|schedule|when|a qué hora|what time/.test(msg)) {
+      return t.faqHours;
+    }
+
+    // Location / address
+    if (/where|address|ubicación|dirección|cómo llegar|location|dónde/.test(msg)) {
+      return t.faqAddress;
+    }
+
+    // Phone
+    if (/phone|teléfono|número|llamar|contact/.test(msg)) {
+      return t.faqPhone;
+    }
+
+    // Duration
+    if (/how long|cuánto tiempo|dura|duración|takes|tarda/.test(msg)) {
+      return t.faqServices;
+    }
+
+    // General fallback for FAQ
+    return t.faqServices;
+  }
+
+  // ── Booking flow ──────────────────────────────────────────────────────────
+  // State machine stages for multi-turn booking:
+  //   idle → ask_service → ask_date → ask_time → ask_name → confirming → done
+
+  function handleBook(message, state, bookingModule, lang) {
+    var t   = R[lang];
+    var msg = message || '';
+
+    // ── Stage: need service ──
+    if (!state.bookingFlow.serviceId) {
+      var svcId = extractService(msg);
+      if (!svcId) {
+        return { reply: t.svcNotFound, state: state };
+      }
+      state.bookingFlow.serviceId = svcId;
+    }
+
+    // ── Stage: need date ──
+    if (!state.bookingFlow.date) {
+      var date = extractDate(msg);
+      if (!date) {
+        return { reply: t.askDate, state: state };
+      }
+      if (!catalog.isSalonOpen(date)) {
+        return { reply: t.closed, state: state };
+      }
+      state.bookingFlow.date = date;
+    }
+
+    // ── Stage: need time ──
+    if (!state.bookingFlow.time) {
+      var time = extractTime(msg);
+      if (!time) {
+        return { reply: t.askTime, state: state };
+      }
+
+      // Try to find a free staff member for that slot
+      var svcId2 = state.bookingFlow.serviceId;
+      var date2  = state.bookingFlow.date;
+      var freeSlots = bookingModule.getFreeSlots(svcId2, date2);
+      var match = freeSlots.find(function (s) { return s.time === time; });
+
+      if (!match) {
+        // Slot is taken — offer alternatives
+        var alts = bookingModule.getNearestFreeSlots(svcId2, date2, 7, 3);
+        if (alts.length === 0) {
+          return { reply: t.slotTakenNone, state: resetFlow(state) };
+        }
+        var altMsg = t.slotTaken + '\n' + t.altSlots(alts) + '\n\n' +
+          (lang === 'es' ? '¿Alguna de estas opciones te funciona?' : 'Would any of these work for you?');
+        // Reset time so the user can pick one of the alternatives
+        state.bookingFlow.date = null;
+        state.bookingFlow.time = null;
+        return { reply: altMsg, state: state };
+      }
+
+      state.bookingFlow.time    = time;
+      state.bookingFlow.staffId = match.staffId;
+      // Name must come in a separate turn — ask for it now
+      return { reply: t.askName, state: state };
+    }
+
+    // ── Stage: need name ──
+    if (!state.bookingFlow.clientName) {
+      // Accept the current message as the client name directly —
+      // intent detection was bypassed upstream when we're in this stage.
+      var trimmedName = msg.trim();
+      if (trimmedName) {
+        state.bookingFlow.clientName = trimmedName;
+      } else {
+        return { reply: t.askName, state: state };
+      }
+    }
+
+    // ── All data collected — create booking ──
+    if (state.bookingFlow.serviceId &&
+        state.bookingFlow.date &&
+        state.bookingFlow.time &&
+        state.bookingFlow.clientName) {
+
+      var result = bookingModule.createBooking({
+        clientName: state.bookingFlow.clientName,
+        serviceId:  state.bookingFlow.serviceId,
+        staffId:    state.bookingFlow.staffId,
+        date:       state.bookingFlow.date,
+        time:       state.bookingFlow.time,
+        channel:    state.channel || 'web',
+        createdBy:  'aura',
+      });
+
+      if (result.ok) {
+        var svc = catalog.getService(state.bookingFlow.serviceId);
+        var reply = t.confirmBooking(result.booking, svc, lang);
+        return { reply: reply, state: resetFlow(state), booking: result.booking };
+      } else {
+        // Validation failed (closed day, overlap after earlier check, etc.)
+        return { reply: (lang === 'es' ? 'No pude confirmar la cita: ' : 'Could not confirm booking: ') + result.error, state: resetFlow(state) };
+      }
+    }
+
+    // Ask for next missing piece
+    if (!state.bookingFlow.serviceId) return { reply: t.askService, state: state };
+    if (!state.bookingFlow.date)      return { reply: t.askDate,    state: state };
+    if (!state.bookingFlow.time)      return { reply: t.askTime,    state: state };
+    return { reply: t.askName, state: state };
+  }
+
+  // ── Cancel flow ───────────────────────────────────────────────────────────
+
+  function handleCancel(message, state, bookingModule, lang) {
+    var t = R[lang];
+
+    if (!state.cancelFlow.awaitingDetails) {
+      state.cancelFlow.awaitingDetails = true;
+      return { reply: t.cancelAskName, state: state };
+    }
+
+    // Extract name from message; date is optional
+    var name = (message || '').trim();
+    var date = extractDate(message);
+    var matches = bookingModule.findBookings(name, date || undefined);
+
+    if (matches.length === 0) {
+      return { reply: t.cancelNotFound, state: resetCancelFlow(state) };
+    }
+
+    // Cancel the first match (in a real product we'd disambiguate)
+    var target = matches[0];
+    var cr = bookingModule.cancelBooking(target.id);
+    if (!cr.ok) {
+      return { reply: t.cancelNotFound, state: resetCancelFlow(state) };
+    }
+
+    var svc = catalog.getService(target.serviceId);
+    return {
+      reply: t.cancelDone(cr.booking, svc),
+      state: resetCancelFlow(state),
+      cancelledBooking: cr.booking,
+    };
+  }
+
+  // ── Reschedule flow ───────────────────────────────────────────────────────
+
+  function handleReschedule(message, state, bookingModule, lang) {
+    var t = R[lang];
+
+    // Step 1: ask for client name to find the booking
+    if (!state.rescheduleFlow.targetId) {
+      if (!state.rescheduleFlow.awaitingName) {
+        state.rescheduleFlow.awaitingName = true;
+        return { reply: t.cancelAskName, state: state }; // reuse "what name & date?"
+      }
+
+      // Try to find the booking
+      var name = (message || '').trim();
+      var date = extractDate(message);
+      var matches = bookingModule.findBookings(name, date || undefined);
+
+      if (matches.length === 0) {
+        return { reply: t.cancelNotFound, state: resetRescheduleFlow(state) };
+      }
+
+      state.rescheduleFlow.targetId = matches[0].id;
+      return { reply: t.rescheduleAskNew, state: state };
+    }
+
+    // Step 2: get new date + time
+    var newDate = extractDate(message);
+    var newTime = extractTime(message);
+
+    if (!newDate || !newTime) {
+      return { reply: t.rescheduleAskNew, state: state };
+    }
+
+    var rs = bookingModule.rescheduleBooking(state.rescheduleFlow.targetId, {
+      date: newDate,
+      time: newTime,
+    });
+
+    if (!rs.ok) {
+      // Slot taken — offer alternatives
+      var targetBooking = bookingModule.getAllBookings().find(function (b) {
+        return b.id === state.rescheduleFlow.targetId;
+      });
+      var svcIdForAlts = targetBooking ? targetBooking.serviceId : null;
+      var alts = svcIdForAlts
+        ? bookingModule.getNearestFreeSlots(svcIdForAlts, newDate, 7, 3)
+        : [];
+
+      var errMsg = (lang === 'es'
+        ? 'No pude reagendar: ' + rs.error
+        : 'Could not reschedule: ' + rs.error);
+
+      if (alts.length > 0) {
+        errMsg += '\n\n' + (lang === 'es' ? 'Opciones disponibles:\n' : 'Available options:\n') + t.altSlots(alts);
+      }
+
+      return { reply: errMsg, state: resetRescheduleFlow(state) };
+    }
+
+    var svc = catalog.getService(
+      bookingModule.getAllBookings().find(function (b) { return b.id === rs.booking.id; }).serviceId
+    );
+    return {
+      reply: t.rescheduleDone(rs.booking, svc),
+      state: resetRescheduleFlow(state),
+      rescheduledBooking: rs.booking,
+    };
+  }
+
+  // ── State helpers ─────────────────────────────────────────────────────────
+
+  function freshState(channel) {
+    return {
+      lang:            null,   // set on first message
+      intent:          null,
+      channel:         channel || 'web',
+      bookingFlow:     emptyBookingFlow(),
+      cancelFlow:      { awaitingDetails: false },
+      rescheduleFlow:  { awaitingName: false, targetId: null },
+      needsHuman:      false,
+    };
+  }
+
+  function emptyBookingFlow() {
+    return { serviceId: null, date: null, time: null, staffId: null, clientName: null };
+  }
+
+  function resetFlow(state) {
+    state.bookingFlow    = emptyBookingFlow();
+    state.intent         = null;
+    return state;
+  }
+
+  function resetCancelFlow(state) {
+    state.cancelFlow = { awaitingDetails: false };
+    state.intent     = null;
+    return state;
+  }
+
+  function resetRescheduleFlow(state) {
+    state.rescheduleFlow = { awaitingName: false, targetId: null };
+    state.intent         = null;
+    return state;
+  }
+
+  // ── Main entry point ──────────────────────────────────────────────────────
+
+  /**
+   * Process one user message.
+   *
+   * @param {string}        message        — raw user text
+   * @param {object}        state          — conversation state (from freshState() or previous turn)
+   * @param {object}        bookingModule  — AuraBooking instance
+   * @returns {{ reply: string, state: object, intent: string, lang: string, booking?: object }}
+   */
+  function processMessage(message, state, bookingModule) {
+    var msg = (message || '').trim();
+
+    // Detect / lock language on first message
+    var lang = state.lang || detectLang(msg);
+    state.lang = lang;
+
+    var t = R[lang];
+
+    // Empty message → greeting
+    if (!msg) {
+      return { reply: t.greeting, state: state, intent: 'other', lang: lang };
+    }
+
+    // Detect intent (unless we're mid-flow, where intent is already locked)
+    var intent = state.intent;
+
+    // If we are mid booking-flow waiting for a name, treat the message as a name
+    // without re-running intent detection (names look like 'other' to the classifier).
+    var midBookingAwaitingName = (
+      intent === 'book' &&
+      state.bookingFlow.serviceId &&
+      state.bookingFlow.date &&
+      state.bookingFlow.time &&
+      !state.bookingFlow.clientName
+    );
+
+    // Similarly, mid-cancel waiting for a name
+    var midCancelAwaitingName = (
+      intent === 'cancel' &&
+      state.cancelFlow.awaitingDetails
+    );
+
+    // Mid-reschedule waiting for a name
+    var midRescheduleAwaitingName = (
+      intent === 'reschedule' &&
+      state.rescheduleFlow.awaitingName &&
+      !state.rescheduleFlow.targetId
+    );
+
+    if (!midBookingAwaitingName && !midCancelAwaitingName && !midRescheduleAwaitingName) {
+      // Mid booking flow: keep intent locked, but watch for explicit cancel/human
+      var freshIntent = detectIntent(msg);
+      if (freshIntent === 'cancel' || freshIntent === 'human') {
+        intent = freshIntent;
+        state.intent = intent;
+        state.bookingFlow    = emptyBookingFlow();
+        state.rescheduleFlow = { awaitingName: false, targetId: null };
+      } else if (!intent || intent === 'other') {
+        intent = freshIntent;
+        state.intent = intent;
+      }
+    }
+
+    // ── Route ──────────────────────────────────────────────────────────────
+    var result;
+
+    if (intent === 'human') {
+      state.needsHuman = true;
+      result = { reply: t.humanHandoff, state: state, intent: intent, lang: lang };
+    }
+
+    else if (intent === 'faq') {
+      var faqReply = handleFaq(msg, lang);
+      state.intent = null; // reset after one-shot FAQ
+      result = { reply: faqReply, state: state, intent: intent, lang: lang };
+    }
+
+    else if (intent === 'book') {
+      // Start booking flow if not already started
+      if (!state.bookingFlow.serviceId) {
+        var svcId = extractService(msg);
+        if (svcId) state.bookingFlow.serviceId = svcId;
+      }
+      result = handleBook(msg, state, bookingModule, lang);
+      result.intent = intent;
+      result.lang   = lang;
+    }
+
+    else if (intent === 'cancel') {
+      result = handleCancel(msg, state, bookingModule, lang);
+      result.intent = intent;
+      result.lang   = lang;
+    }
+
+    else if (intent === 'reschedule') {
+      result = handleReschedule(msg, state, bookingModule, lang);
+      result.intent = intent;
+      result.lang   = lang;
+    }
+
+    else {
+      // 'other' — honest "I don't know"
+      state.intent = null;
+      result = { reply: t.dontKnow, state: state, intent: intent, lang: lang };
+    }
+
+    return result;
+  }
+
+  // ── Public API ────────────────────────────────────────────────────────────
+  return {
+    detectIntent:    detectIntent,
+    detectLang:      detectLang,
+    processMessage:  processMessage,
+    freshState:      freshState,
+    // Expose sample messages for tests
+    SAMPLE_MESSAGES: [
+      // EN — book
+      { message: "I'd like to book a haircut",             intent: 'book',       lang: 'en' },
+      { message: "Can I schedule an appointment?",          intent: 'book',       lang: 'en' },
+      { message: "I want to book a manicure for Saturday", intent: 'book',       lang: 'en' },
+      // EN — faq
+      { message: "What are your hours?",                   intent: 'faq',        lang: 'en' },
+      { message: "How much does a haircut cost?",          intent: 'faq',        lang: 'en' },
+      { message: "Where are you located?",                 intent: 'faq',        lang: 'en' },
+      { message: "What services do you offer?",            intent: 'faq',        lang: 'en' },
+      // EN — cancel
+      { message: "I need to cancel my appointment",        intent: 'cancel',     lang: 'en' },
+      { message: "Please cancel my booking",               intent: 'cancel',     lang: 'en' },
+      { message: "I want to cancel",                       intent: 'cancel',     lang: 'en' },
+      // EN — reschedule
+      { message: "I need to reschedule my appointment",    intent: 'reschedule', lang: 'en' },
+      { message: "Can I change my booking to Friday?",     intent: 'reschedule', lang: 'en' },
+      // EN — human
+      { message: "I want to speak to a person",            intent: 'human',      lang: 'en' },
+      // ES — book
+      { message: "Quiero reservar un corte de cabello",   intent: 'book',       lang: 'es' },
+      { message: "¿Puedo agendar una cita para el sábado?", intent: 'book',     lang: 'es' },
+      { message: "Me gustaría reservar una manicura",     intent: 'book',       lang: 'es' },
+      // ES — faq
+      { message: "¿Cuáles son los horarios?",             intent: 'faq',        lang: 'es' },
+      { message: "¿Cuánto cuesta el corte?",              intent: 'faq',        lang: 'es' },
+      // ES — cancel
+      { message: "Necesito cancelar mi cita",             intent: 'cancel',     lang: 'es' },
+      // ES — reschedule
+      { message: "Quiero cambiar mi cita para otro día",  intent: 'reschedule', lang: 'es' },
+    ],
+  };
+
+}));
