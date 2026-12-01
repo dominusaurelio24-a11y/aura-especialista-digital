@@ -21,15 +21,15 @@
   - _Requirements: 3.1, 3.2, 3.3_
 
 ## Sesión 3 — Agente (vie 28 nov)
-- [ ] 8. Implement intent detection in `js/agent.js`: `faq`, `book`, `reschedule`, `cancel`, `human`, `other` (20 sample messages EN/ES as tests)
+- [x] 8. Implement intent detection in `js/agent.js`: `faq`, `book`, `reschedule`, `cancel`, `human`, `other` (20 sample messages EN/ES as tests)
   - _Requirements: 2.1, 2.2, 2.3_
-- [ ] 9. Implement the rule-based agent: catalogue lookup answers, booking conversation flow (service → date → time → name → confirm), nearest-free-slot alternatives, honest "I don't know" + human offer
+- [x] 9. Implement the rule-based agent: catalogue lookup answers, booking conversation flow (service → date → time → name → confirm), nearest-free-slot alternatives, honest "I don't know" + human offer
   - _Requirements: 2.1, 2.2, 2.3, 3.1, 3.2, 4.1_
-- [ ] 10. Implement language detection + reply in the client's language
+- [x] 10. Implement language detection + reply in the client's language
   - _Requirements: 2.2_
-- [ ] 11. Write unit tests in `tests/intents.test.js` (20 messages EN/ES)
+- [x] 11. Write unit tests in `tests/intents.test.js` (20 messages EN/ES)
   - _Requirements: 2.1_
-- [ ] 11a. Create the Kiro agent hook `.kiro/hooks/run-tests.json` (added 27 nov): fires on file save under `public/js/` or `tests/` and runs the unit tests, reporting pass/fail in the session
+- [x] 11a. Create the Kiro agent hook `.kiro/hooks/run-tests.json` (added 27 nov): fires on file save under `public/js/` or `tests/` and runs the unit tests, reporting pass/fail in the session
   - _Requirements: 8.2_
 
 ## Sesión 4 — Chat y panel (sáb 29 nov)

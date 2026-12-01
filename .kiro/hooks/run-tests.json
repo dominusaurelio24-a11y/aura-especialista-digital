@@ -1,0 +1,17 @@
+{
+  "hooks": [
+    {
+      "name": "run-tests-on-save",
+      "description": "Run booking and intent unit tests when a JS file under public/js/ or tests/ is saved. Reports pass/fail in the session.",
+      "event": "file:save",
+      "filters": {
+        "filePattern": "(public/js/.*\\.js|tests/.*\\.js)"
+      },
+      "action": {
+        "type": "command",
+        "command": "node tests/booking.test.js && node tests/intents.test.js",
+        "cwd": "${workspaceRoot}"
+      }
+    }
+  ]
+}

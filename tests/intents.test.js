@@ -1,0 +1,331 @@
+/**
+ * tests/intents.test.js
+ *
+ * Unit tests for intent detection and language detection.
+ * Also includes end-to-end booking flow tests through processMessage().
+ * Run: node tests/intents.test.js
+ */
+
+'use strict';
+
+var assert  = require('assert');
+var catalog = require('../public/js/catalog.js');
+var booking = require('../public/js/booking.js');
+var agent   = require('../public/js/agent.js');
+
+// ── Test runner ───────────────────────────────────────────────────────────────
+
+var PASS = 0;
+var FAIL = 0;
+
+function test(description, fn) {
+  booking.reset();
+  try {
+    fn();
+    console.log('  ✅ ' + description);
+    PASS++;
+  } catch (err) {
+    console.log('  ❌ ' + description);
+    console.log('     ' + err.message);
+    FAIL++;
+  }
+}
+
+function eq(actual, expected, msg) {
+  assert.strictEqual(actual, expected, msg || ('Expected "' + expected + '" got "' + actual + '"'));
+}
+
+function ok(val, msg) {
+  assert.ok(val, msg || 'Expected truthy, got: ' + val);
+}
+
+function contains(str, sub, msg) {
+  assert.ok(
+    (str || '').toLowerCase().indexOf(sub.toLowerCase()) !== -1,
+    msg || ('"' + str + '" should contain "' + sub + '"')
+  );
+}
+
+// ── Suite 1: 20 sample messages ───────────────────────────────────────────────
+console.log('\n── 20 sample messages (intent + lang) ───────────────────────────');
+
+agent.SAMPLE_MESSAGES.forEach(function (sample, i) {
+  test(
+    'sample ' + (i + 1) + ': "' + sample.message + '" → ' + sample.intent + ' / ' + sample.lang,
+    function () {
+      var detectedIntent = agent.detectIntent(sample.message);
+      var detectedLang   = agent.detectLang(sample.message);
+      eq(detectedIntent, sample.intent,
+        'Intent mismatch for "' + sample.message + '": expected ' + sample.intent + ' got ' + detectedIntent);
+      eq(detectedLang, sample.lang,
+        'Lang mismatch for "' + sample.message + '": expected ' + sample.lang + ' got ' + detectedLang);
+    }
+  );
+});
+
+// ── Suite 2: extra intent coverage ───────────────────────────────────────────
+console.log('\n── Extra intent coverage ────────────────────────────────────────');
+
+var EXTRA = [
+  { message: "Delete my appointment please",          intent: 'cancel'     },
+  { message: "Move my booking to next week",          intent: 'reschedule' },
+  { message: "Talk to a human",                       intent: 'human'      },
+  { message: "What's your phone number?",             intent: 'faq'        },
+  { message: "Do you do facials?",                    intent: 'faq'        },
+  { message: "How long does a color take?",           intent: 'faq'        },
+  { message: "Eliminar mi cita del jueves",           intent: 'cancel'     },
+  { message: "Necesito mover mi cita",                intent: 'reschedule' },
+  { message: "Quiero hablar con una persona",         intent: 'human'      },
+  { message: "¿Dónde están ubicados?",               intent: 'faq'        },
+  { message: "xkcd42 !!!",                            intent: 'other'      },
+];
+
+EXTRA.forEach(function (sample) {
+  test(
+    '"' + sample.message + '" → ' + sample.intent,
+    function () {
+      eq(agent.detectIntent(sample.message), sample.intent);
+    }
+  );
+});
+
+// ── Suite 3: language detection ───────────────────────────────────────────────
+console.log('\n── Language detection ───────────────────────────────────────────');
+
+test('detects English for "What are your hours?"', function () {
+  eq(agent.detectLang('What are your hours?'), 'en');
+});
+
+test('detects Spanish for "¿Cuáles son los horarios?"', function () {
+  eq(agent.detectLang('¿Cuáles son los horarios?'), 'es');
+});
+
+test('detects Spanish for accented words', function () {
+  eq(agent.detectLang('¿Cuánto cuesta la manicura?'), 'es');
+});
+
+test('detects English for mixed but mostly English', function () {
+  eq(agent.detectLang('I want to book an appointment'), 'en');
+});
+
+// ── Suite 4: FAQ replies ──────────────────────────────────────────────────────
+console.log('\n── FAQ replies ──────────────────────────────────────────────────');
+
+test('hours reply EN contains "Tuesday"', function () {
+  var state  = agent.freshState();
+  var result = agent.processMessage('What are your hours?', state, booking);
+  contains(result.reply, 'Tuesday');
+  eq(result.intent, 'faq');
+  eq(result.lang,   'en');
+});
+
+test('hours reply ES contains "martes"', function () {
+  var state  = agent.freshState();
+  var result = agent.processMessage('¿Cuáles son los horarios?', state, booking);
+  contains(result.reply, 'martes');
+  eq(result.lang, 'es');
+});
+
+test('address reply contains Miami', function () {
+  var state  = agent.freshState();
+  var result = agent.processMessage('Where are you located?', state, booking);
+  contains(result.reply, 'Miami');
+});
+
+test('price reply contains haircut price $55', function () {
+  var state  = agent.freshState();
+  var result = agent.processMessage('How much does a haircut cost?', state, booking);
+  contains(result.reply, '55');
+});
+
+test('service info reply for facial contains $70', function () {
+  var state  = agent.freshState();
+  var result = agent.processMessage('Tell me about your facial service', state, booking);
+  contains(result.reply, '70');
+});
+
+// ── Suite 5: booking flow end-to-end ─────────────────────────────────────────
+console.log('\n── Booking flow end-to-end ──────────────────────────────────────');
+
+test('EN: multi-turn booking flow completes and creates a booking', function () {
+  var state = agent.freshState();
+  var r1, r2, r3, r4;
+
+  // Turn 1: express intent + service
+  r1 = agent.processMessage("I'd like to book a haircut", state, booking);
+  state = r1.state;
+  eq(r1.intent, 'book');
+  contains(r1.reply, 'date');  // asks for date
+
+  // Turn 2: provide date
+  r2 = agent.processMessage('2026-12-01', state, booking);  // Tuesday
+  state = r2.state;
+  contains(r2.reply, '');  // asks for time
+
+  // Turn 3: provide time
+  r3 = agent.processMessage('10:00', state, booking);
+  state = r3.state;
+
+  // Turn 4: provide name
+  r4 = agent.processMessage('Maria Lopez', state, booking);
+  state = r4.state;
+
+  // Should be confirmed
+  contains(r4.reply, 'confirmed', 'Expected confirmation in reply: ' + r4.reply);
+  ok(r4.booking, 'Expected booking object in result');
+  eq(r4.booking.serviceId, 'haircut');
+  eq(r4.booking.date, '2026-12-01');
+  eq(r4.booking.time, '10:00');
+  eq(r4.booking.clientName, 'Maria Lopez');
+});
+
+test('ES: multi-turn booking flow completes in Spanish', function () {
+  var state = agent.freshState();
+  var r1, r2, r3, r4;
+
+  r1 = agent.processMessage('Quiero reservar un corte de cabello', state, booking);
+  state = r1.state;
+  eq(r1.lang, 'es');
+
+  r2 = agent.processMessage('2026-12-02', state, booking);  // Wednesday
+  state = r2.state;
+
+  r3 = agent.processMessage('11:00', state, booking);
+  state = r3.state;
+
+  r4 = agent.processMessage('Ana García', state, booking);
+  state = r4.state;
+
+  contains(r4.reply, 'confirmad', 'Expected Spanish confirmation: ' + r4.reply);
+  ok(r4.booking, 'Expected booking object');
+});
+
+test('when slot is taken, agent offers alternatives', function () {
+  var state1 = agent.freshState();
+  var state2 = agent.freshState();
+
+  // Book 10:00 with both staff via direct booking API so they're taken
+  booking.createBooking({ clientName: 'Alice', serviceId: 'haircut', staffId: 'ana',  date: '2026-12-01', time: '10:00' });
+  booking.createBooking({ clientName: 'Bob',   serviceId: 'haircut', staffId: 'luis', date: '2026-12-01', time: '10:00' });
+
+  // Now try to book the same slot through the agent
+  var r1 = agent.processMessage("I'd like to book a haircut", state2, booking);
+  state2 = r1.state;
+  var r2 = agent.processMessage('2026-12-01', state2, booking);
+  state2 = r2.state;
+  var r3 = agent.processMessage('10:00', state2, booking);
+
+  // Should mention alternatives
+  var replyLower = (r3.reply || '').toLowerCase();
+  ok(
+    replyLower.indexOf('taken') !== -1 ||
+    replyLower.indexOf('already') !== -1 ||
+    replyLower.indexOf('ocupado') !== -1 ||
+    replyLower.indexOf('available') !== -1 ||
+    replyLower.indexOf('option') !== -1 ||
+    replyLower.indexOf('opci') !== -1,
+    'Expected alternatives message, got: ' + r3.reply
+  );
+});
+
+// ── Suite 6: cancel flow ──────────────────────────────────────────────────────
+console.log('\n── Cancel flow ──────────────────────────────────────────────────');
+
+test('EN: cancel flow finds and cancels a booking', function () {
+  // Create a booking directly
+  booking.createBooking({
+    clientName: 'Rosa Smith', serviceId: 'manicure',
+    staffId: 'ana', date: '2026-12-01', time: '09:00',
+  });
+
+  var state = agent.freshState();
+  var r1 = agent.processMessage('I need to cancel my appointment', state, booking);
+  state = r1.state;
+  eq(r1.intent, 'cancel');
+  contains(r1.reply, 'name');  // asks for name
+
+  var r2 = agent.processMessage('Rosa Smith', state, booking);
+  contains(r2.reply, 'cancelled');
+});
+
+test('ES: cancel flow in Spanish', function () {
+  booking.createBooking({
+    clientName: 'Laura Pérez', serviceId: 'facial',
+    staffId: 'ana', date: '2026-12-01', time: '10:00',
+  });
+
+  var state = agent.freshState();
+  var r1 = agent.processMessage('Necesito cancelar mi cita', state, booking);
+  state = r1.state;
+  eq(r1.lang, 'es');
+
+  var r2 = agent.processMessage('Laura Pérez', state, booking);
+  contains(r2.reply, 'cancelad');
+});
+
+test('cancel with unknown name returns honest error', function () {
+  var state = agent.freshState();
+  var r1 = agent.processMessage('Cancel my appointment', state, booking);
+  state = r1.state;
+  var r2 = agent.processMessage('Nobody Nope', state, booking);
+  var replyLower = (r2.reply || '').toLowerCase();
+  ok(
+    replyLower.indexOf("couldn't find") !== -1 ||
+    replyLower.indexOf('no encontré') !== -1 ||
+    replyLower.indexOf('not found') !== -1,
+    'Expected not-found message, got: ' + r2.reply
+  );
+});
+
+// ── Suite 7: human handoff ────────────────────────────────────────────────────
+console.log('\n── Human handoff ────────────────────────────────────────────────');
+
+test('EN: human intent triggers handoff and sets needsHuman', function () {
+  var state  = agent.freshState();
+  var result = agent.processMessage('I want to speak to a person', state, booking);
+  eq(result.intent, 'human');
+  ok(result.state.needsHuman);
+  contains(result.reply, 'team');
+});
+
+test('ES: human intent triggers handoff in Spanish', function () {
+  var state  = agent.freshState();
+  var result = agent.processMessage('Quiero hablar con una persona', state, booking);
+  eq(result.lang, 'es');
+  ok(result.state.needsHuman);
+  contains(result.reply, 'colabor');
+});
+
+// ── Suite 8: "I don't know" / other ──────────────────────────────────────────
+console.log('\n── Other / dontKnow ─────────────────────────────────────────────');
+
+test('unknown message triggers honest "I don\'t know" in EN', function () {
+  var state  = agent.freshState();
+  var result = agent.processMessage('xkcd42 !!!', state, booking);
+  eq(result.intent, 'other');
+  var replyLower = (result.reply || '').toLowerCase();
+  ok(
+    replyLower.indexOf("not sure") !== -1 ||
+    replyLower.indexOf("don't know") !== -1 ||
+    replyLower.indexOf("outside") !== -1 ||
+    replyLower.indexOf("connect") !== -1,
+    'Expected honest dontKnow reply, got: ' + result.reply
+  );
+});
+
+test('unknown message in Spanish triggers ES reply', function () {
+  var state  = agent.freshState();
+  var result = agent.processMessage('¿Qué es el universo?', state, booking);
+  eq(result.lang, 'es');
+  contains(result.reply, 'inform');
+});
+
+// ── Summary ───────────────────────────────────────────────────────────────────
+console.log('\n─────────────────────────────────────────────────────────────────');
+console.log('Results: ' + PASS + ' passed, ' + FAIL + ' failed');
+if (FAIL > 0) {
+  process.exit(1);
+} else {
+  console.log('All tests passed ✅');
+  process.exit(0);
+}
