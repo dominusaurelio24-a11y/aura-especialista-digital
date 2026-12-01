@@ -43,25 +43,26 @@
   - _Requirements: 5.1_
 
 ## Sesión 5 — Bilingüe y backend en vivo + MCP (dom 30 nov)
-- [ ] 16. Implement `i18n.js` EN/ES toggle for the whole interface
+- [x] 16. Implement `i18n.js` EN/ES toggle for the whole interface
   - _Requirements: 1.3_
-- [ ] 16a. Verify the free Gemini key works from Colombia (added 27 nov): get the key in Google AI Studio (no card), one live call from `server.js`; Colombia is on the Gemini API regions list. If the key fails, stop and tell Titi before building the rest
+- [x] 16a. Verify the free Gemini key works from Colombia (added 27 nov): get the key in Google AI Studio (no card), one live call from `server.js`; Colombia is on the Gemini API regions list. If the key fails, stop and tell Titi before building the rest
   - _Requirements: 7.1_
-- [ ] 17. Implement `server/server.js` (Node + Express): `POST /api/chat`, `GET /api/availability`, `POST /api/book`, Gemini free-tier key from env, never exposed to the browser — OBLIGATORIO (added 27 nov): the demo video and the QA use the live-AI path; the rule-based agent is only a fallback if the backend is down
+- [x] 17. Implement `server/server.js` (Node + Express): `POST /api/chat`, `GET /api/availability`, `POST /api/book`, Gemini free-tier key from env, never exposed to the browser — OBLIGATORIO (added 27 nov): the demo video and the QA use the live-AI path; the rule-based agent is only a fallback if the backend is down
   - _Requirements: 7.1, 7.3_
-- [ ] 18. Wire the frontend to prefer the backend when reachable and fall back to the rule-based agent silently when it is not — the fallback is resilience only; the submitted demo MUST show the live-AI path
+- [x] 18. Wire the frontend to prefer the backend when reachable and fall back to the rule-based agent silently when it is not — the fallback is resilience only; the submitted demo MUST show the live-AI path
   - _Requirements: 7.1, 7.2_
-- [ ] 18a. Create the MCP server for the salon catalogue (added 27 nov): `server/mcp-aura.js` (stdio) with read-only tools `list_services` and `free_slots` against the same catalogue and slot logic; register it in `.kiro/settings/mcp.json`; verify Kiro lists it in the MCP panel
+- [x] 18a. Create the MCP server for the salon catalogue (added 27 nov): `server/mcp-aura.js` (stdio) with read-only tools `list_services` and `free_slots` against the same catalogue and slot logic; register it in `.kiro/settings/mcp.json`; verify Kiro lists it in the MCP panel
   - _Requirements: 8.2_
 
 ## Sesión 6 — Publicación, pulido y segundo negocio (lun 1 dic)
-- [ ] 19. Deploy the frontend to GitHub Pages; verify the public URL works with no install
+- [x] 19. Deploy the frontend to GitHub Pages; verify the public URL works with no install
   - _Requirements: 8.3_
 - [ ] 20. Deploy the backend to Render free tier (OBLIGATORIO — added 27 nov: the public demo URL must serve the live-AI path); verify the live-AI path with a free Gemini key
+  - _Status 1 dic: `render.yaml` creado (web service `aura-backend`, free, rootDir `server`); pendiente la confirmación de David para conectar la cuenta de Render — paso manual en el dashboard, no se crea ninguna cuenta desde aquí._
   - _Requirements: 7.1_
-- [ ] 21. Polish pass: visual review on mobile + desktop, fix contrast and spacing, Halloween-elegant accents
+- [x] 21. Polish pass: visual review on mobile + desktop, fix contrast and spacing, Halloween-elegant accents
   - _Requirements: 1.1_
-- [ ] 21a. Create the second-business demo data (added 27 nov): `public/js/catalog-clinic.js` — a fictional clinic ("Clínica Sonrisa", Miami) with 3 services (EN/ES, duration, price) in the same shape as `catalog.js`; verify the agent answers and books with the clinic data by swapping only the catalogue file
+- [x] 21a. Create the second-business demo data (added 27 nov): `public/js/catalog-clinic.js` — a fictional clinic ("Clínica Sonrisa", Miami) with 3 services (EN/ES, duration, price) in the same shape as `catalog.js`; verify the agent answers and books with the clinic data by swapping only the catalogue file
   - _Requirements: 9.1_
 
 ## Sesión 7 — QA y vídeo (mar 2 dic)

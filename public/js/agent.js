@@ -66,7 +66,7 @@
         /\bmake\s+an?\s+appointment/i,
         /\bi\s+(want|would like|need|'d like)\s+to\s+(book|schedule|reserve|get)/i,
         /\b(reservar|agendar|hacer|pedir)\s+(una?\s+)?(cita|reserva|turno)/i,
-        /\bquiero\s+(una?\s+)?(cita|reserva|turno|corte|color|manicura|pedicura|facial|peinado)/i,
+        /\bquiero\s+(una?\s+)?(cita|reserva|turno|corte|color|manicura|pedicura|facial|peinado|limpieza|blanqueamiento|examen)/i,
         /\bme\s+gustar[íi]a\s+(reservar|agendar|una?\s+cita)/i,
         /\bnecesito\s+(una?\s+)?(cita|turno)/i,
         /\bpuedo\s+(reservar|agendar|hacer\s+una\s+cita)/i,
@@ -111,7 +111,7 @@
         // staff
         /\b(who\s+(does|works|is)|quién\s+(hace|trabaja|atiende))\b/i,
         // specific services by name
-        /\b(haircut|corte|color|highlights|mechas|manicure|manicura|pedicure|pedicura|facial|blowout|peinado)\b/i,
+        /\b(haircut|corte|color|highlights?|mechas|manicure|manicura|pedicure|pedicura|facial|blowout|peinado|cleaning|limpieza|whitening|blanqueamiento|checkup|examen|dental)\b/i,
       ],
     },
     {
@@ -158,6 +158,7 @@
 
   // ── Service extraction helpers ────────────────────────────────────────────
 
+  // Static aliases optimised for Salón Aura (kept for backwards compat and speed)
   var SERVICE_ALIASES = {
     haircut:  [/\b(haircut|corte|cut|pelo|cabello|hair)\b/i],
     color:    [/\b(color(ing)?|colour|highlights?|mechas|balayage|tinte|tint|dye)\b/i],
@@ -165,17 +166,39 @@
     pedicure: [/\b(pedicure|pedicura|feet|foot|pies)\b/i],
     facial:   [/\b(facial|face|rostro|cara|skin)\b/i],
     blowout:  [/\b(blowout|blow.?dry|blow|peinado|secado|style|styling)\b/i],
+    // Clínica Sonrisa
+    cleaning: [/\b(cleaning|limpieza|clean)\b/i],
+    whitening:[/\b(whitening|blanqueamiento|blanche|whiten)\b/i],
+    checkup:  [/\b(checkup|check.?up|exam|examen|x.?ray|radiograf|diagnos)/i],
   };
 
   function extractService(message) {
     var msg = message || '';
+    // 1. Try static aliases first (fast, handles common synonyms)
     var ids = Object.keys(SERVICE_ALIASES);
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
+      // Only match alias if that service ID exists in the current catalog
+      if (!catalog.getService(id)) continue;
       var aliases = SERVICE_ALIASES[id];
       for (var j = 0; j < aliases.length; j++) {
         if (aliases[j].test(msg)) return id;
       }
+    }
+    // 2. Dynamic fallback: match against catalog service names (EN + ES)
+    for (var k = 0; k < catalog.SERVICES.length; k++) {
+      var svc = catalog.SERVICES[k];
+      var nameEn = svc.name.en.toLowerCase();
+      var nameEs = svc.name.es.toLowerCase();
+      var msgLow = msg.toLowerCase();
+      if (msgLow.indexOf(nameEn) !== -1 || msgLow.indexOf(nameEs) !== -1) {
+        return svc.id;
+      }
+      // Also match the first word of each name (e.g. "dental" for "Dental Cleaning")
+      var firstWordEn = nameEn.split(' ')[0];
+      var firstWordEs = nameEs.split(' ')[0];
+      if (firstWordEn.length > 3 && msgLow.indexOf(firstWordEn) !== -1) return svc.id;
+      if (firstWordEs.length > 3 && msgLow.indexOf(firstWordEs) !== -1) return svc.id;
     }
     return null;
   }
@@ -208,16 +231,34 @@
 
   // ── Reply builders ────────────────────────────────────────────────────────
 
+  /** Build a service list string from the catalog at call time (catalog-agnostic). */
+  function _serviceListEn() {
+    return catalog.SERVICES.map(function (s) {
+      return '**' + s.name.en + '** ($' + s.priceUSD + ' · ' + s.durationMin + ' min)';
+    }).join(', ');
+  }
+  function _serviceListEs() {
+    return catalog.SERVICES.map(function (s) {
+      return '**' + s.name.es + '** ($' + s.priceUSD + ' · ' + s.durationMin + ' min)';
+    }).join(', ');
+  }
+  function _serviceNamesEn() {
+    return catalog.SERVICES.map(function (s) { return s.name.en; }).join(', ');
+  }
+  function _serviceNamesEs() {
+    return catalog.SERVICES.map(function (s) { return s.name.es; }).join(', ');
+  }
+
   var R = {
     en: {
-      greeting:        "Hi! I'm **Aura** ✨, the digital receptionist of Salón Aura. How can I help you today?",
-      faqServices:     "We offer six services: **Haircut** ($55 · 60 min), **Color & Highlights** ($95 · 120 min), **Manicure** ($35 · 45 min), **Pedicure** ($45 · 60 min), **Facial** ($70 · 75 min) and **Blowout & Style** ($40 · 45 min).",
-      faqHours:        "We're open **Tuesday – Saturday, 9:00 AM – 7:00 PM**. Closed Sunday and Monday.",
-      faqAddress:      "You'll find us at **2847 SW 8th Street, Miami, FL 33135**. Phone: (305) 555-0192.",
-      faqPhone:        "Our number is **(305) 555-0192**. You can also book right here in the chat!",
-      askService:      "I'd love to help you book! Which service would you like? Haircut, Color, Manicure, Pedicure, Facial or Blowout?",
+      greeting:        function () { return "Hi! I'm **Aura** ✨, the AI receptionist of **" + catalog.BUSINESS.name + "**. How can I help you today?"; },
+      faqServices:     function () { return "We offer: " + _serviceListEn() + "."; },
+      faqHours:        function () { return "We're open **" + catalog.HOURS.label.en + "**."; },
+      faqAddress:      function () { return "You'll find us at **" + catalog.BUSINESS.address + "**. Phone: " + catalog.BUSINESS.phone + "."; },
+      faqPhone:        function () { return "Our number is **" + catalog.BUSINESS.phone + "**. You can also book right here in the chat!"; },
+      askService:      function () { return "I'd love to help you book! Which service would you like? " + _serviceNamesEn() + "?"; },
       askDate:         "What date works for you? (e.g. 2026-12-05)",
-      askTime:         "What time would you prefer? Available slots are every 30 minutes from 9:00 AM to 7:00 PM.",
+      askTime:         "What time would you prefer? Available slots are every 30 minutes from " + catalog.HOURS.openTime + " to " + catalog.HOURS.closeTime + ".",
       askName:         "Almost there! What name should I put the booking under?",
       confirmBooking:  function (b, svc, lang) {
         return '✅ **Booking confirmed!**\n\n' +
@@ -229,7 +270,7 @@
           'See you then! 💜';
       },
       slotTaken:       "That slot is already taken. Here are the nearest available options:",
-      slotTakenNone:   "Sorry, no slots are available in the next 7 days for that service. Please call us at (305) 555-0192.",
+      slotTakenNone:   function () { return "Sorry, no slots are available in the next 7 days for that service. Please call us at " + catalog.BUSINESS.phone + "."; },
       cancelAskName:   "Sure! What name and date is the appointment under?",
       cancelDone:      function (b, svc) {
         return '✅ Your **' + svc.name.en + '** appointment on **' + b.date + ' at ' + b.time + '** has been cancelled.';
@@ -242,8 +283,8 @@
       },
       humanHandoff:    "Of course! I'm flagging this conversation for one of our team members. We'll be with you shortly. 🧡",
       dontKnow:        "I'm not sure about that — it's outside what I can help with. Would you like me to connect you with one of our staff members?",
-      closed:          "The salon is closed on that day (we're open Tuesday–Saturday). Would you like to pick another date?",
-      svcNotFound:     "I didn't catch which service you'd like. We offer: Haircut, Color, Manicure, Pedicure, Facial or Blowout.",
+      closed:          function () { return "We're closed on that day (" + catalog.HOURS.label.en.split('.')[0] + "). Would you like to pick another date?"; },
+      svcNotFound:     function () { return "I didn't catch which service you'd like. We offer: " + _serviceNamesEn() + "."; },
       altSlots:        function (slots) {
         return slots.map(function (s) {
           return '• ' + s.date + ' at ' + s.time + ' with ' + s.staffName;
@@ -251,14 +292,14 @@
       },
     },
     es: {
-      greeting:        "¡Hola! Soy **Aura** ✨, la recepcionista digital del Salón Aura. ¿En qué te puedo ayudar hoy?",
-      faqServices:     "Ofrecemos seis servicios: **Corte de Cabello** ($55 · 60 min), **Color y Mechas** ($95 · 120 min), **Manicura** ($35 · 45 min), **Pedicura** ($45 · 60 min), **Facial** ($70 · 75 min) y **Peinado** ($40 · 45 min).",
-      faqHours:        "Atendemos de **martes a sábado, 9:00 AM – 7:00 PM**. Cerrado domingo y lunes.",
-      faqAddress:      "Estamos en **2847 SW 8th Street, Miami, FL 33135**. Teléfono: (305) 555-0192.",
-      faqPhone:        "Nuestro número es **(305) 555-0192**. ¡También puedes reservar aquí mismo en el chat!",
-      askService:      "¡Con gusto te ayudo a reservar! ¿Qué servicio deseas? Corte, Color, Manicura, Pedicura, Facial o Peinado.",
+      greeting:        function () { return "¡Hola! Soy **Aura** ✨, la recepcionista de **" + catalog.BUSINESS.name + "**. ¿En qué te puedo ayudar hoy?"; },
+      faqServices:     function () { return "Ofrecemos: " + _serviceListEs() + "."; },
+      faqHours:        function () { return "Atendemos **" + catalog.HOURS.label.es + "**."; },
+      faqAddress:      function () { return "Estamos en **" + catalog.BUSINESS.address + "**. Teléfono: " + catalog.BUSINESS.phone + "."; },
+      faqPhone:        function () { return "Nuestro número es **" + catalog.BUSINESS.phone + "**. ¡También puedes reservar aquí mismo en el chat!"; },
+      askService:      function () { return "¡Con gusto te ayudo a reservar! ¿Qué servicio deseas? " + _serviceNamesEs() + "."; },
       askDate:         "¿Qué fecha te queda bien? (ej. 2026-12-05)",
-      askTime:         "¿A qué hora prefieres? Los turnos están disponibles cada 30 minutos de 9:00 AM a 7:00 PM.",
+      askTime:         function () { return "¿A qué hora prefieres? Los turnos están disponibles cada 30 minutos de " + catalog.HOURS.openTime + " a " + catalog.HOURS.closeTime + "."; },
       askName:         "¡Ya casi! ¿A nombre de quién hago la reserva?",
       confirmBooking:  function (b, svc) {
         return '✅ **¡Cita confirmada!**\n\n' +
@@ -270,7 +311,7 @@
           '¡Te esperamos! 💜';
       },
       slotTaken:       "Ese turno ya está ocupado. Aquí tienes las opciones más próximas disponibles:",
-      slotTakenNone:   "Lo sentimos, no hay turnos disponibles en los próximos 7 días para ese servicio. Por favor llámanos al (305) 555-0192.",
+      slotTakenNone:   function () { return "Lo sentimos, no hay turnos disponibles en los próximos 7 días para ese servicio. Por favor llámanos al " + catalog.BUSINESS.phone + "."; },
       cancelAskName:   "¡Claro! ¿A nombre de quién y en qué fecha está la cita?",
       cancelDone:      function (b, svc) {
         return '✅ Tu cita de **' + svc.name.es + '** del **' + b.date + ' a las ' + b.time + '** ha sido cancelada.';
@@ -279,12 +320,12 @@
       rescheduleAskNew:"¿A qué nueva fecha y hora quieres cambiarla? (ej. 2026-12-06 a las 11:00)",
       rescheduleDone:  function (b, svc) {
         return '✅ ¡Reagendado! Tu nueva cita de **' + svc.name.es + '**:\n\n' +
-          '- **Fecha:** ' + b.date + '\n- **Hora:** ' + b.time + '\n- **Estilista:** ' + b.staffId.charAt(0).toUpperCase() + b.staffId.slice(1);
+          '- **Fecha:** ' + b.date + '\n- **Hora:** ' + b.time + '\n- **Profesional:** ' + b.staffId.charAt(0).toUpperCase() + b.staffId.slice(1);
       },
       humanHandoff:    "¡Por supuesto! Voy a marcar esta conversación para que uno de nuestros colaboradores te atienda. Estaremos contigo en breve. 🧡",
       dontKnow:        "No tengo información sobre eso. ¿Te gustaría que te comunique con uno de nuestros colaboradores?",
-      closed:          "El salón está cerrado ese día (abrimos de martes a sábado). ¿Deseas elegir otra fecha?",
-      svcNotFound:     "No entendí qué servicio deseas. Ofrecemos: Corte, Color, Manicura, Pedicura, Facial o Peinado.",
+      closed:          function () { return "Estamos cerrados ese día (" + catalog.HOURS.label.es.split('.')[0] + "). ¿Deseas elegir otra fecha?"; },
+      svcNotFound:     function () { return "No entendí qué servicio deseas. Ofrecemos: " + _serviceNamesEs() + "."; },
       altSlots:        function (slots) {
         return slots.map(function (s) {
           return '• ' + s.date + ' a las ' + s.time + ' con ' + s.staffName;
@@ -302,7 +343,7 @@
     // Price / services list
     if (/price|cost|how much|cuánto|precio|vale|cobra/.test(msg) ||
         /service|what do you|qué (hacen|ofrecen|tienen|servicios)/.test(msg)) {
-      return t.faqServices;
+      return t.faqServices();
     }
 
     // Specific service info
@@ -321,26 +362,26 @@
 
     // Hours
     if (/hour|horario|open|cierra|abre|schedule|when|a qué hora|what time/.test(msg)) {
-      return t.faqHours;
+      return t.faqHours();
     }
 
     // Location / address
     if (/where|address|ubicación|dirección|cómo llegar|location|dónde/.test(msg)) {
-      return t.faqAddress;
+      return t.faqAddress();
     }
 
     // Phone
     if (/phone|teléfono|número|llamar|contact/.test(msg)) {
-      return t.faqPhone;
+      return t.faqPhone();
     }
 
     // Duration
     if (/how long|cuánto tiempo|dura|duración|takes|tarda/.test(msg)) {
-      return t.faqServices;
+      return t.faqServices();
     }
 
     // General fallback for FAQ
-    return t.faqServices;
+    return t.faqServices();
   }
 
   // ── Booking flow ──────────────────────────────────────────────────────────
@@ -355,7 +396,7 @@
     if (!state.bookingFlow.serviceId) {
       var svcId = extractService(msg);
       if (!svcId) {
-        return { reply: t.svcNotFound, state: state };
+        return { reply: t.svcNotFound(), state: state };
       }
       state.bookingFlow.serviceId = svcId;
     }
@@ -367,7 +408,7 @@
         return { reply: t.askDate, state: state };
       }
       if (!catalog.isSalonOpen(date)) {
-        return { reply: t.closed, state: state };
+        return { reply: t.closed(), state: state };
       }
       state.bookingFlow.date = date;
     }
@@ -376,7 +417,7 @@
     if (!state.bookingFlow.time) {
       var time = extractTime(msg);
       if (!time) {
-        return { reply: t.askTime, state: state };
+        return { reply: (typeof t.askTime === 'function' ? t.askTime() : t.askTime), state: state };
       }
 
       // Try to find a free staff member for that slot
@@ -389,7 +430,7 @@
         // Slot is taken — offer alternatives
         var alts = bookingModule.getNearestFreeSlots(svcId2, date2, 7, 3);
         if (alts.length === 0) {
-          return { reply: t.slotTakenNone, state: resetFlow(state) };
+          return { reply: (typeof t.slotTakenNone === 'function' ? t.slotTakenNone() : t.slotTakenNone), state: resetFlow(state) };
         }
         var altMsg = t.slotTaken + '\n' + t.altSlots(alts) + '\n\n' +
           (lang === 'es' ? '¿Alguna de estas opciones te funciona?' : 'Would any of these work for you?');
@@ -444,9 +485,9 @@
     }
 
     // Ask for next missing piece
-    if (!state.bookingFlow.serviceId) return { reply: t.askService, state: state };
+    if (!state.bookingFlow.serviceId) return { reply: t.askService(), state: state };
     if (!state.bookingFlow.date)      return { reply: t.askDate,    state: state };
-    if (!state.bookingFlow.time)      return { reply: t.askTime,    state: state };
+    if (!state.bookingFlow.time)      return { reply: (typeof t.askTime === 'function' ? t.askTime() : t.askTime), state: state };
     return { reply: t.askName, state: state };
   }
 
@@ -610,7 +651,7 @@
 
     // Empty message → greeting
     if (!msg) {
-      return { reply: t.greeting, state: state, intent: 'other', lang: lang };
+      return { reply: t.greeting(), state: state, intent: 'other', lang: lang };
     }
 
     // Detect intent (unless we're mid-flow, where intent is already locked)
