@@ -89,7 +89,7 @@ aura-especialista-digital/
 
 ## Cómo se usó Kiro
 
-Este proyecto se construyó en **8 sesiones de Kiro IDE**, usando todas las capas de la herramienta:
+Este proyecto se construyó en **6 sesiones de Kiro IDE**, usando todas las capas de la herramienta:
 
 | Herramienta Kiro | Uso |
 |---|---|
