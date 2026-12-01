@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "aura-salon": {
+      "command": "node",
+      "args": ["server/mcp-aura.js"],
+      "cwd": "${workspaceFolder}",
+      "env": {},
+      "disabled": false,
+      "description": "Aura Salón — read-only tools: list_services and free_slots"
+    }
+  }
+}

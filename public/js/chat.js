@@ -4,6 +4,8 @@
  * Self-contained chat UI: open/close, greeting, typing indicator,
  * message history, booking confirmation cards.
  * Wired to AuraAgent + AuraBooking (loaded before this script).
+ * Prefers the Node/Gemini backend (/api/chat) when reachable;
+ * falls back silently to the rule-based agent when it is not.
  *
  * Public surface:
  *   openChat(serviceHint?)  — called by buttons in index.html
@@ -16,10 +18,26 @@
   // ── State ─────────────────────────────────────────────────────
   var _open        = false;
   var _messages    = [];          // { role:'aura'|'user', text, card? }
-  var _agentState  = null;        // AuraAgent conversation state
+  var _agentState  = null;        // AuraAgent conversation state (rule-based fallback)
   var _booking     = null;        // AuraBooking instance
   var _greeted     = false;
   var _typing      = false;
+
+  // ── Backend config ────────────────────────────────────────────
+  // The backend URL is auto-detected: same origin when served by Node,
+  // or localhost:3000 when the HTML is opened as a file / GitHub Pages.
+  var _backendUrl     = (function () {
+    if (typeof window === 'undefined') return null;
+    var origin = window.location.origin;
+    // If served from file:// or a GitHub Pages URL, talk to localhost:3000
+    if (origin === 'null' || origin.indexOf('github.io') !== -1 || origin.indexOf('file:') !== -1) {
+      return 'http://localhost:3000';
+    }
+    return origin; // same-origin (Node serves the static files)
+  })();
+
+  var _backendAlive   = null;   // null=unknown, true=live, false=down
+  var _sessionId      = 'sess-' + Math.random().toString(36).slice(2);
 
   // ── Init ──────────────────────────────────────────────────────
 
@@ -57,6 +75,7 @@
     if (!_greeted) {
       _greeted = true;
       _showTyping(true);
+      // Greeting always comes from the rule-based agent (no need for a backend round-trip)
       setTimeout(function () {
         _showTyping(false);
         var greetResult = AuraAgent.processMessage('', _agentState, _booking);
@@ -112,17 +131,81 @@
     // Show typing indicator while agent thinks
     _showTyping(true);
 
-    setTimeout(function () {
+    _getReply(text, function (reply, bookingResult) {
       _showTyping(false);
+      var card = null;
+      if (bookingResult) {
+        card = _makeBookingCard(bookingResult);
+      }
+      _pushMessage('aura', reply, card);
+    });
+  }
+
+  /**
+   * Try the backend first; fall back silently to the rule-based agent.
+   * Calls cb(replyText, bookingObject|null).
+   */
+  function _getReply(text, cb) {
+    // If we already know the backend is down, go straight to fallback
+    if (_backendAlive === false) {
+      _ruleBasedReply(text, cb);
+      return;
+    }
+
+    var url = _backendUrl + '/api/chat';
+    var done = false;
+    // Timeout: if no response in 5 s, fall back
+    var timer = setTimeout(function () {
+      if (!done) {
+        done = true;
+        _backendAlive = false;
+        _ruleBasedReply(text, cb);
+      }
+    }, 5000);
+
+    try {
+      fetch(url, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ message: text, sessionId: _sessionId }),
+      })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        _backendAlive = true;
+        cb(data.reply || '', null);
+      })
+      .catch(function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        _backendAlive = false;
+        _ruleBasedReply(text, cb);
+      });
+    } catch (e) {
+      if (!done) {
+        done = true;
+        clearTimeout(timer);
+        _backendAlive = false;
+        _ruleBasedReply(text, cb);
+      }
+    }
+  }
+
+  /**
+   * Rule-based fallback — identical to the original _sendMessage logic.
+   */
+  function _ruleBasedReply(text, cb) {
+    // Small simulated delay for realism
+    setTimeout(function () {
       var result = AuraAgent.processMessage(text, _agentState, _booking);
       _agentState = result.state;
-
-      var card = null;
-      if (result.booking) {
-        card = _makeBookingCard(result.booking);
-      }
-
-      _pushMessage('aura', result.reply, card);
+      cb(result.reply, result.booking || null);
     }, 600 + Math.random() * 400);
   }
 
