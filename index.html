@@ -370,6 +370,10 @@
   <div id="chat-root" aria-live="polite" aria-label="Chat with Aura"></div>
 
   <!-- Scripts -->
+  <script src="js/catalog.js"></script>
+  <script src="js/booking.js"></script>
+  <script src="js/agent.js"></script>
+  <script src="js/chat.js"></script>
   <script>
     // ── i18n mínimo para Sesión 1 ─────────────────────────────
     const TRANSLATIONS = {
@@ -517,17 +521,10 @@
       document.documentElement.lang = lang;
     }
 
-    // Chat widget placeholder (Sesión 4)
-    function openChat(service) {
-      const msg = service
-        ? (currentLang === 'es'
-            ? `Quiero reservar: ${service}`
-            : `I'd like to book: ${service}`)
-        : null;
-      // Will be wired to chat.js in Session 4
-      alert(currentLang === 'es'
-        ? '💬 El chat con Aura estará disponible muy pronto. ¡Estamos construyendo algo especial!'
-        : '💬 Chat with Aura coming soon. We\'re building something special!');
+    // openChat is provided by chat.js — this stub handles the race
+    // in case the button fires before chat.js runs (should not happen in practice).
+    if (typeof openChat === 'undefined') {
+      window.openChat = function () {};
     }
   </script>
 
