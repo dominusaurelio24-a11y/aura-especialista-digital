@@ -273,40 +273,50 @@
       .dash-inbox { max-height: 280px; border-right: none; border-bottom: 1px solid var(--border-dark); }
       .dash-stats { flex-wrap: wrap; }
     }
+
+    /* ── Lang toggle (shared with public site) ─────────────────── */
+    .lang-toggle { display: flex; border: 1px solid rgba(154,89,196,.35); border-radius: .375rem; overflow: hidden; }
+    .lang-toggle__btn { background: none; border: none; padding: .3rem .65rem; font-size: .75rem; font-weight: 700; color: var(--text-muted); cursor: pointer; transition: all .15s; letter-spacing: .04em; }
+    .lang-toggle__btn.active { background: var(--color-amber-400,#fbbf24); color: #1a0a2e; }
+    .lang-toggle__btn:not(.active):hover { background: rgba(154,89,196,.12); color: var(--text-secondary); }
   </style>
 </head>
 <body>
 
   <!-- ── Nav ──────────────────────────────────────────────────── -->
   <nav class="dash-nav" role="navigation" aria-label="Dashboard navigation">
-    <div class="dash-nav__brand">Salón <span>Aura</span> — Operator Dashboard</div>
+    <div class="dash-nav__brand" data-i18n="dash.brand">Salón <span>Aura</span> — Operator Dashboard</div>
     <div style="display:flex;align-items:center;gap:1.5rem;">
       <span class="dash-nav__meta" id="dash-clock"></span>
-      <a href="index.html" class="dash-nav__link">← Public site</a>
+      <div class="lang-toggle" role="group" aria-label="Language selector">
+        <button class="lang-toggle__btn active" data-lang="en" onclick="setLang('en')">EN</button>
+        <button class="lang-toggle__btn"        data-lang="es" onclick="setLang('es')">ES</button>
+      </div>
+      <a href="index.html" class="dash-nav__link" data-i18n="nav.backPublic">← Public site</a>
     </div>
   </nav>
 
   <!-- ── Stats bar ────────────────────────────────────────────── -->
   <div class="dash-stats" role="region" aria-label="Today's summary">
     <div class="stat-card">
-      <div class="stat-card__label">Today's Bookings</div>
+      <div class="stat-card__label" data-i18n="dash.stat.today">Today's Bookings</div>
       <div class="stat-card__value" id="stat-today">3</div>
-      <div class="stat-card__sub" id="stat-today-sub">Confirmed</div>
+      <div class="stat-card__sub" id="stat-today-sub" data-i18n="dash.stat.todaySub">Confirmed</div>
     </div>
     <div class="stat-card">
-      <div class="stat-card__label">Tomorrow</div>
+      <div class="stat-card__label" data-i18n="dash.stat.tomorrow">Tomorrow</div>
       <div class="stat-card__value" id="stat-tomorrow">2</div>
-      <div class="stat-card__sub">Upcoming</div>
+      <div class="stat-card__sub" data-i18n="dash.stat.tomorrowSub">Upcoming</div>
     </div>
     <div class="stat-card stat-card--alert">
-      <div class="stat-card__label">Needs Human</div>
+      <div class="stat-card__label" data-i18n="dash.stat.human">Needs Human</div>
       <div class="stat-card__value" id="stat-human">1</div>
-      <div class="stat-card__sub">Awaiting reply</div>
+      <div class="stat-card__sub" data-i18n="dash.stat.humanSub">Awaiting reply</div>
     </div>
     <div class="stat-card">
-      <div class="stat-card__label">Active Channels</div>
+      <div class="stat-card__label" data-i18n="dash.stat.channels">Active Channels</div>
       <div class="stat-card__value">2</div>
-      <div class="stat-card__sub">Web · WhatsApp (demo)</div>
+      <div class="stat-card__sub" data-i18n="dash.stat.channelsSub">Web · WhatsApp (demo)</div>
     </div>
   </div>
 
@@ -317,7 +327,7 @@
     <aside class="dash-inbox" role="complementary" aria-label="Conversation inbox">
 
       <!-- Needs Human queue -->
-      <div class="inbox-section-label inbox-section-label--alert">🔴 Needs Human · 1</div>
+      <div class="inbox-section-label inbox-section-label--alert" data-i18n="dash.inbox.needsHuman">🔴 Needs Human · 1</div>
       <div class="inbox-thread" id="thread-human" data-thread="human" role="button" tabindex="0" aria-label="Open conversation: needs human">
         <div class="inbox-thread__avatar inbox-thread__avatar--alert">MR</div>
         <div class="inbox-thread__body">
@@ -334,7 +344,7 @@
       </div>
 
       <!-- WhatsApp demo -->
-      <div class="inbox-section-label">💬 WhatsApp · Demo mode</div>
+      <div class="inbox-section-label" data-i18n="dash.inbox.whatsapp">💬 WhatsApp · Demo mode</div>
       <div class="inbox-thread" id="thread-wa" data-thread="wa" role="button" tabindex="0" aria-label="Open WhatsApp demo thread">
         <div class="inbox-thread__avatar inbox-thread__avatar--wa">SL</div>
         <div class="inbox-thread__body">
@@ -351,7 +361,7 @@
       </div>
 
       <!-- Web conversations -->
-      <div class="inbox-section-label">🌐 Web Chat</div>
+      <div class="inbox-section-label" data-i18n="dash.inbox.webChat">🌐 Web Chat</div>
       <div class="inbox-thread" id="thread-web1" data-thread="web1" role="button" tabindex="0" aria-label="Open conversation: Jennifer booking">
         <div class="inbox-thread__avatar">JP</div>
         <div class="inbox-thread__body">
@@ -403,14 +413,14 @@
       <!-- Default: empty state; JS swaps in content -->
       <div class="panel-empty" id="panel-empty">
         <div class="panel-empty__icon">💬</div>
-        <div class="panel-empty__text">Select a conversation from the inbox to view full history and reply.</div>
+        <div class="panel-empty__text" data-i18n="dash.panel.empty">Select a conversation from the inbox to view full history and reply.</div>
       </div>
 
       <!-- Bookings + Reminders view (injected by JS, hidden initially) -->
       <div id="panel-bookings-view" style="display:none; flex:1; flex-direction:column; overflow:hidden;">
         <div class="dash-tabs" role="tablist" aria-label="Dashboard tabs">
-          <button class="dash-tab active" role="tab" id="tab-bookings-btn" aria-selected="true" aria-controls="tab-bookings">Today's Bookings</button>
-          <button class="dash-tab" role="tab" id="tab-reminders-btn" aria-selected="false" aria-controls="tab-reminders">Tomorrow's Reminders</button>
+          <button class="dash-tab active" role="tab" id="tab-bookings-btn" aria-selected="true" aria-controls="tab-bookings" data-i18n="dash.tab.bookings">Today's Bookings</button>
+          <button class="dash-tab" role="tab" id="tab-reminders-btn" aria-selected="false" aria-controls="tab-reminders" data-i18n="dash.tab.reminders">Tomorrow's Reminders</button>
         </div>
         <div id="tab-bookings" role="tabpanel" aria-labelledby="tab-bookings-btn">
           <div class="bookings-list" id="bookings-list"></div>
@@ -425,16 +435,17 @@
         <div class="panel-header" id="panel-header"></div>
         <div class="panel-messages" id="panel-messages" role="list" aria-label="Conversation messages"></div>
         <div class="panel-reply" id="panel-reply">
-          <div class="panel-reply__label">📝 Human reply</div>
+          <div class="panel-reply__label" data-i18n="dash.panel.replyLabel">📝 Human reply</div>
           <div class="panel-reply__row">
             <textarea
               class="panel-reply__input"
               id="panel-reply-input"
               rows="2"
               placeholder="Type your reply… (Enter to send)"
+              data-i18n-placeholder="dash.panel.replyPlaceholder"
               aria-label="Human operator reply"
             ></textarea>
-            <button class="panel-reply__send" id="panel-reply-send">Send</button>
+            <button class="panel-reply__send" id="panel-reply-send" data-i18n="dash.panel.send">Send</button>
           </div>
         </div>
       </div>
@@ -443,6 +454,7 @@
 
   </div><!-- /.dash-layout -->
 
+  <script src="js/i18n.js"></script>
   <script src="js/catalog.js"></script>
   <script src="js/booking.js"></script>
   <script src="js/agent.js"></script>
