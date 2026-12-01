@@ -916,12 +916,108 @@ p {
 }
 
 /* ============================================================
+   Polish — Halloween-elegant accents & motion
+   ============================================================ */
+
+/* Amber pulse on the FAB to draw attention */
+@keyframes aura-pulse-amber {
+  0%, 100% { box-shadow: 0 4px 24px rgba(245,158,11,.4); }
+  50%       { box-shadow: 0 4px 32px rgba(245,158,11,.75), 0 0 0 6px rgba(245,158,11,.12); }
+}
+
+/* Hero card — persistent soft amber halo */
+.hero__card-mockup {
+  animation: aura-card-glow 4s ease-in-out infinite;
+}
+
+@keyframes aura-card-glow {
+  0%, 100% { box-shadow: var(--shadow-lg), 0 0 24px rgba(245,158,11,.12); }
+  50%       { box-shadow: var(--shadow-lg), 0 0 40px rgba(245,158,11,.22); }
+}
+
+/* Service card — amber accent top-line on hover */
+.service-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 16px 40px rgba(90,45,130,.18), 0 2px 8px rgba(245,158,11,.08);
+  border-color: rgba(245,158,11,.25);
+}
+
+.service-card:hover::before {
+  opacity: 1;
+  background: linear-gradient(90deg, var(--color-plum-600), var(--color-amber-400), var(--color-plum-600));
+}
+
+/* Book button: amber glow on hover */
+.service-card__book-btn:hover {
+  background: var(--color-plum-600);
+  color: var(--color-amber-300);
+  box-shadow: 0 4px 16px rgba(245,158,11,.25), 0 2px 8px rgba(90,45,130,.3);
+  transform: translateY(-1px);
+}
+
+/* Eyebrow contrast boost in services (light bg) */
+.section-header .eyebrow {
+  color: var(--color-plum-700);
+  font-weight: var(--font-bold);
+  background: rgba(90,45,130,.08);
+  border: 1px solid rgba(90,45,130,.18);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+}
+
+/* Nav: highlight active link with amber underline */
+.nav__link:hover {
+  color: var(--accent);
+  text-shadow: 0 0 12px rgba(245,158,11,.35);
+}
+
+/* Info section hours: today highlight */
+.hours-item--today {
+  border-color: rgba(245,158,11,.4);
+  background: rgba(245,158,11,.06);
+}
+.hours-item--today .hours-item__time {
+  color: var(--accent);
+}
+
+/* Footer Halloween accent */
+.footer__brand::before {
+  content: '🎃 ';
+  font-style: normal;
+}
+
+/* Scroll padding so anchor links clear the fixed nav */
+html {
+  scroll-padding-top: 80px;
+}
+
+/* Body: subtle ambient bottom glow */
+body::after {
+  content: '';
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 180px;
+  background: linear-gradient(to top, rgba(26,10,46,.6) 0%, transparent 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Ensure content sits above the ambient overlay */
+.nav, .hero, .services-section, .info-section, .footer, #chat-root {
+  position: relative;
+  z-index: 1;
+}
+
+/* ============================================================
    Responsive
    ============================================================ */
 @media (max-width: 1024px) {
   .hero__content {
     grid-template-columns: 1fr;
     gap: var(--space-10);
+    text-align: center;
   }
 
   .hero__visual {
@@ -931,6 +1027,20 @@ p {
   .hero__card-mockup {
     max-width: 480px;
     margin: 0 auto;
+  }
+
+  .hero__subtitle {
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .hero__info {
+    align-items: center;
+  }
+
+  .hero__actions {
+    justify-content: center;
   }
 
   .info-grid {
@@ -951,12 +1061,29 @@ p {
     display: none;
   }
 
+  /* Bump up the Book Now button on mobile nav */
+  .nav__actions .btn--primary {
+    padding: var(--space-2) var(--space-5);
+    font-size: var(--text-xs);
+  }
+
   .grid-services {
     grid-template-columns: 1fr;
   }
 
   .hero__actions {
     flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero__actions .btn {
+    text-align: center;
+    justify-content: center;
+  }
+
+  /* Extra bottom padding so the chat FAB doesn't cover footer content */
+  .footer {
+    padding-bottom: calc(var(--space-10) + 5rem);
   }
 
   .footer__inner {
@@ -966,5 +1093,59 @@ p {
 
   .footer__links {
     justify-content: center;
+  }
+
+  /* Service card full-bleed on small screens */
+  .service-card {
+    border-radius: var(--radius-lg);
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --container-pad: var(--space-3);
+  }
+
+  h1 { font-size: var(--text-3xl); }
+  h2 { font-size: var(--text-2xl); }
+  h3 { font-size: var(--text-xl); }
+
+  .hero {
+    padding-top: 60px;
+    min-height: auto;
+    padding-bottom: var(--space-12);
+  }
+
+  .hero__badge {
+    font-size: 0.65rem;
+  }
+
+  .hero__card-mockup {
+    padding: var(--space-5);
+  }
+
+  .btn--lg {
+    padding: var(--space-3) var(--space-6);
+    font-size: var(--text-sm);
+  }
+
+  .service-card {
+    padding: var(--space-5);
+  }
+
+  .service-card__name {
+    font-size: var(--text-lg);
+  }
+
+  .info-grid {
+    gap: var(--space-8);
+  }
+
+  .info-block h3 {
+    font-size: var(--text-xl);
+  }
+
+  .footer__inner {
+    gap: var(--space-3);
   }
 }

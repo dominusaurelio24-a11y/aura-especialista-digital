@@ -24,12 +24,17 @@
   var _typing      = false;
 
   // ── Backend config ────────────────────────────────────────────
-  // The backend URL is auto-detected: same origin when served by Node,
-  // or localhost:3000 when the HTML is opened as a file / GitHub Pages.
-  var _backendUrl     = (function () {
+  // Set RENDER_BACKEND_URL to the Render service URL after Task 20 deploy.
+  // Example: 'https://aura-backend-xxxx.onrender.com'
+  // Leave as empty string to use auto-detection below.
+  var RENDER_BACKEND_URL = '';  // ← fill in after Render deploy
+
+  var _backendUrl = (function () {
     if (typeof window === 'undefined') return null;
+    // If a Render URL is explicitly configured, always use it
+    if (RENDER_BACKEND_URL) return RENDER_BACKEND_URL;
     var origin = window.location.origin;
-    // If served from file:// or a GitHub Pages URL, talk to localhost:3000
+    // GitHub Pages or file:// → talk to localhost:3000 (dev) or Render (prod)
     if (origin === 'null' || origin.indexOf('github.io') !== -1 || origin.indexOf('file:') !== -1) {
       return 'http://localhost:3000';
     }
