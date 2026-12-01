@@ -13,11 +13,11 @@
   - _Requirements: 1.1_
 
 ## Sesión 2 — Catálogo y reservas (vie 27 nov)
-- [ ] 5. Implement the salon catalogue in `js/catalog.js`: 6 services EN/ES with duration and price, staff Ana/Luis with days off, hours Tue–Sat 9:00–19:00, closed Monday
+- [x] 5. Implement the salon catalogue in `js/catalog.js`: 6 services EN/ES with duration and price, staff Ana/Luis with days off, hours Tue–Sat 9:00–19:00, closed Monday
   - _Requirements: 1.1, 2.1_
-- [ ] 6. Implement slot logic in `js/booking.js`: 30-min slots, overlap check, free-slot query, create/cancel/reschedule with validation
+- [x] 6. Implement slot logic in `js/booking.js`: 30-min slots, overlap check, free-slot query, create/cancel/reschedule with validation
   - _Requirements: 3.1, 3.2, 3.3_
-- [ ] 7. Write unit tests in `tests/booking.test.js`: overlap, taken slot, reschedule to a free slot, cancel frees the slot
+- [x] 7. Write unit tests in `tests/booking.test.js`: overlap, taken slot, reschedule to a free slot, cancel frees the slot
   - _Requirements: 3.1, 3.2, 3.3_
 
 ## Sesión 3 — Agente (vie 28 nov)
