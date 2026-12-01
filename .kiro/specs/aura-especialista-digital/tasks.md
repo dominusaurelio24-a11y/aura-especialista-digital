@@ -33,13 +33,13 @@
   - _Requirements: 8.2_
 
 ## Sesión 4 — Chat y panel (sáb 29 nov)
-- [ ] 12. Build the chat widget (`chat.js`): open/close, greeting from Aura, typing state, message history, booking confirmations rendered as cards
+- [x] 12. Build the chat widget (`chat.js`): open/close, greeting from Aura, typing state, message history, booking confirmations rendered as cards
   - _Requirements: 1.2_
-- [ ] 13. Build the operator dashboard (`dashboard.html`): today's bookings, inbox with full history, "needs human" queue on top, human reply box, reminders list for tomorrow
+- [x] 13. Build the operator dashboard (`dashboard.html`): today's bookings, inbox with full history, "needs human" queue on top, human reply box, reminders list for tomorrow
   - _Requirements: 5.1, 5.2, 5.3_
-- [ ] 14. Build the simulated WhatsApp thread in the dashboard, labelled "demo mode — simulated channel, no live WhatsApp API", routed through the same agent
+- [x] 14. Build the simulated WhatsApp thread in the dashboard, labelled "demo mode — simulated channel, no live WhatsApp API", routed through the same agent
   - _Requirements: 6.1, 6.2_
-- [ ] 15. Seed demo data: 3 bookings today, 2 tomorrow, 1 "needs human" conversation, 1 WhatsApp thread
+- [x] 15. Seed demo data: 3 bookings today, 2 tomorrow, 1 "needs human" conversation, 1 WhatsApp thread
   - _Requirements: 5.1_
 
 ## Sesión 5 — Bilingüe y backend en vivo + MCP (dom 30 nov)

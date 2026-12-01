@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Operator Dashboard — Salón Aura</title>
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💜</text></svg>" />
+  <style>
+    /* ── Dashboard layout ───────────────────────────────────── */
+    body { background: var(--color-plum-900); }
+
+    .dash-nav {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(26,10,46,.95);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-dark);
+      padding: .75rem 1.5rem;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .dash-nav__brand {
+      font-family: var(--font-display);
+      font-size: 1.1rem; font-weight: 700;
+      color: var(--text-primary);
+    }
+    .dash-nav__brand span { color: var(--accent); }
+    .dash-nav__meta { font-size: .75rem; color: var(--text-muted); }
+    .dash-nav__link { font-size: .8rem; color: var(--accent); }
+
+    .dash-layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      grid-template-rows: auto 1fr;
+      gap: 0;
+      height: calc(100vh - 54px);
+      overflow: hidden;
+    }
+
+    /* ── Top stats bar ─────────────────────────────────────── */
+    .dash-stats {
+      grid-column: 1 / -1;
+      display: flex; gap: 1rem; align-items: stretch;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border-dark);
+      background: var(--bg-surface);
+      flex-wrap: wrap;
+    }
+    .stat-card {
+      flex: 1 1 140px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-dark);
+      border-radius: .75rem;
+      padding: .9rem 1.1rem;
+      display: flex; flex-direction: column; gap: .3rem;
+    }
+    .stat-card__label {
+      font-size: .7rem; letter-spacing: .08em; text-transform: uppercase;
+      color: var(--text-muted); font-weight: 600;
+    }
+    .stat-card__value {
+      font-family: var(--font-display);
+      font-size: 2rem; font-weight: 700;
+      color: var(--text-primary); line-height: 1;
+    }
+    .stat-card__sub { font-size: .72rem; color: var(--accent); }
+    .stat-card--alert .stat-card__value { color: #f97316; }
+    .stat-card--alert .stat-card__sub   { color: #f97316; }
+
+    /* ── Left sidebar — inbox ──────────────────────────────── */
+    .dash-inbox {
+      grid-row: 2;
+      border-right: 1px solid var(--border-dark);
+      overflow-y: auto;
+      display: flex; flex-direction: column;
+    }
+    .inbox-section-label {
+      padding: .65rem 1rem .4rem;
+      font-size: .68rem; letter-spacing: .1em; text-transform: uppercase;
+      color: var(--text-muted); font-weight: 700;
+      border-bottom: 1px solid var(--border-dark);
+      background: rgba(26,10,46,.6);
+      position: sticky; top: 0; z-index: 2;
+    }
+    .inbox-section-label--alert { color: #f97316; }
+
+    .inbox-thread {
+      display: flex; align-items: flex-start; gap: .6rem;
+      padding: .75rem 1rem;
+      border-bottom: 1px solid rgba(154,89,196,.12);
+      cursor: pointer; transition: background .15s;
+    }
+    .inbox-thread:hover  { background: rgba(154,89,196,.08); }
+    .inbox-thread.active { background: rgba(90,45,130,.2); border-left: 3px solid var(--accent); }
+    .inbox-thread__avatar {
+      width: 36px; height: 36px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; flex-shrink: 0;
+      background: linear-gradient(135deg,#5a2d82,#f59e0b);
+      color: #fff; font-weight: 700; font-size: .85rem;
+    }
+    .inbox-thread__avatar--wa {
+      background: linear-gradient(135deg,#25d366,#128c7e);
+    }
+    .inbox-thread__avatar--alert {
+      background: linear-gradient(135deg,#f97316,#b45309);
+    }
+    .inbox-thread__body { flex: 1; min-width: 0; }
+    .inbox-thread__top { display: flex; justify-content: space-between; align-items: baseline; }
+    .inbox-thread__name { font-weight: 600; font-size: .82rem; color: var(--text-primary); }
+    .inbox-thread__time { font-size: .68rem; color: var(--text-muted); white-space: nowrap; }
+    .inbox-thread__preview { font-size: .75rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .2rem; }
+    .inbox-thread__badges { display: flex; gap: .3rem; margin-top: .3rem; flex-wrap: wrap; }
+    .badge {
+      font-size: .62rem; padding: .15rem .45rem; border-radius: 9999px;
+      font-weight: 700; letter-spacing: .04em;
+    }
+    .badge--alert  { background: rgba(249,115,22,.15); color: #f97316; border: 1px solid rgba(249,115,22,.35); }
+    .badge--wa     { background: rgba(37,211,102,.12); color: #25d366; border: 1px solid rgba(37,211,102,.3); }
+    .badge--web    { background: rgba(154,89,196,.15); color: #d4a8f0; border: 1px solid rgba(154,89,196,.3); }
+    .badge--confirmed { background: rgba(74,222,128,.12); color: #4ade80; border: 1px solid rgba(74,222,128,.3); }
+
+    /* ── Right panel — conversation ────────────────────────── */
+    .dash-panel {
+      grid-row: 2;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+    }
+    .panel-header {
+      padding: .9rem 1.25rem;
+      border-bottom: 1px solid var(--border-dark);
+      display: flex; align-items: center; gap: .75rem;
+      flex-shrink: 0;
+    }
+    .panel-header__avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: .9rem;
+      background: linear-gradient(135deg,#5a2d82,#f59e0b);
+      color: #fff; flex-shrink: 0;
+    }
+    .panel-header__avatar--wa { background: linear-gradient(135deg,#25d366,#128c7e); }
+    .panel-header__info { flex: 1; }
+    .panel-header__name { font-weight: 700; font-size: .95rem; color: var(--text-primary); }
+    .panel-header__meta { font-size: .72rem; color: var(--text-muted); }
+    .panel-header__tags { display: flex; gap: .4rem; margin-top: .2rem; flex-wrap: wrap; }
+
+    /* Tab switcher for bookings / reminders */
+    .dash-tabs {
+      display: flex; gap: 0;
+      border-bottom: 1px solid var(--border-dark);
+      flex-shrink: 0;
+    }
+    .dash-tab {
+      flex: 1; padding: .6rem 1rem;
+      font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+      color: var(--text-muted); background: none; border: none; cursor: pointer;
+      border-bottom: 2px solid transparent; transition: all .15s;
+    }
+    .dash-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* Conversation messages area */
+    .panel-messages {
+      flex: 1; overflow-y: auto;
+      padding: 1rem 1.25rem;
+      display: flex; flex-direction: column; gap: .65rem;
+    }
+    .panel-messages::-webkit-scrollbar { width: 4px; }
+    .panel-messages::-webkit-scrollbar-thumb { background: rgba(154,89,196,.25); border-radius: 2px; }
+
+    .panel-msg { display: flex; gap: .5rem; align-items: flex-start; max-width: 100%; }
+    .panel-msg--aura  { align-self: flex-start; }
+    .panel-msg--user  { flex-direction: row-reverse; align-self: flex-end; }
+    .panel-msg--operator { align-self: flex-end; }
+    .panel-msg__av {
+      width: 28px; height: 28px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .75rem; flex-shrink: 0; margin-top: 2px;
+    }
+    .panel-msg__av--aura { background: linear-gradient(135deg,#5a2d82,#f59e0b); }
+    .panel-msg__av--user { background: var(--color-plum-700); color: var(--text-secondary); font-weight: 700; }
+    .panel-msg__av--operator { background: linear-gradient(135deg,#f97316,#b45309); }
+    .panel-msg__av--wa { background: linear-gradient(135deg,#25d366,#128c7e); }
+
+    .panel-msg__bubble {
+      max-width: 400px; padding: .55rem .85rem;
+      border-radius: 1rem; font-size: .83rem; line-height: 1.55; word-break: break-word;
+    }
+    .panel-msg--aura .panel-msg__bubble      { background: var(--color-plum-700); border: 1px solid rgba(154,89,196,.2); color: var(--text-primary); border-bottom-left-radius: .25rem; }
+    .panel-msg--user .panel-msg__bubble      { background: var(--color-amber-400); color: #1a0a2e; font-weight: 500; border-bottom-right-radius: .25rem; }
+    .panel-msg--operator .panel-msg__bubble  { background: rgba(249,115,22,.2); border: 1px solid rgba(249,115,22,.35); color: #fed7aa; border-bottom-right-radius: .25rem; }
+    .panel-msg__label { font-size: .65rem; color: var(--text-muted); margin-top: .15rem; text-align: right; }
+    .panel-msg--aura .panel-msg__label { text-align: left; }
+
+    /* Reply box */
+    .panel-reply {
+      border-top: 1px solid var(--border-dark);
+      padding: .85rem 1.25rem;
+      flex-shrink: 0;
+    }
+    .panel-reply__label { font-size: .7rem; color: var(--accent); margin-bottom: .4rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
+    .panel-reply__row { display: flex; gap: .5rem; }
+    .panel-reply__input {
+      flex: 1; background: var(--color-plum-700);
+      border: 1px solid rgba(154,89,196,.3); border-radius: .5rem;
+      padding: .55rem .75rem; color: var(--text-primary); font-size: .83rem;
+      outline: none; resize: none; font-family: inherit;
+      transition: border-color .15s;
+    }
+    .panel-reply__input::placeholder { color: var(--text-muted); }
+    .panel-reply__input:focus { border-color: rgba(245,158,11,.5); }
+    .panel-reply__send {
+      background: var(--accent); color: #1a0a2e;
+      border: none; border-radius: .5rem;
+      padding: .5rem .9rem; font-weight: 700; font-size: .8rem;
+      cursor: pointer; transition: background .15s; align-self: flex-end;
+    }
+    .panel-reply__send:hover { background: var(--color-amber-300); }
+
+    /* Bookings list tab */
+    .bookings-list { flex: 1; overflow-y: auto; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: .65rem; }
+    .booking-row {
+      background: var(--bg-card); border: 1px solid var(--border-dark);
+      border-radius: .75rem; padding: .8rem 1rem;
+      display: flex; align-items: center; gap: .75rem;
+    }
+    .booking-row__icon { font-size: 1.3rem; }
+    .booking-row__info { flex: 1; }
+    .booking-row__name { font-weight: 700; font-size: .85rem; color: var(--text-primary); }
+    .booking-row__meta { font-size: .75rem; color: var(--text-muted); margin-top: .15rem; }
+    .booking-row__time { font-family: var(--font-display); font-size: 1rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
+    .booking-row__staff { font-size: .7rem; color: var(--text-muted); text-align: right; }
+
+    /* Reminders tab */
+    .reminders-list { flex: 1; overflow-y: auto; padding: 1rem 1.25rem; display: flex; flex-direction: column; gap: .65rem; }
+    .reminder-row {
+      background: var(--bg-card); border: 1px solid rgba(245,158,11,.2);
+      border-radius: .75rem; padding: .8rem 1rem;
+      display: flex; align-items: flex-start; gap: .75rem;
+    }
+    .reminder-row__icon { font-size: 1.1rem; margin-top: .1rem; }
+    .reminder-row__info { flex: 1; }
+    .reminder-row__title { font-weight: 600; font-size: .83rem; color: var(--accent); }
+    .reminder-row__detail { font-size: .75rem; color: var(--text-muted); margin-top: .2rem; }
+
+    /* WhatsApp demo banner */
+    .wa-demo-banner {
+      background: rgba(37,211,102,.08);
+      border: 1px solid rgba(37,211,102,.25);
+      border-radius: .5rem; padding: .5rem .85rem;
+      font-size: .7rem; color: #4ade80;
+      display: flex; align-items: center; gap: .5rem;
+      margin: .6rem 1.25rem 0;
+    }
+
+    /* Empty-state placeholder */
+    .panel-empty {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 1rem;
+      color: var(--text-muted); padding: 2rem;
+    }
+    .panel-empty__icon { font-size: 3rem; opacity: .4; }
+    .panel-empty__text { font-size: .88rem; text-align: center; }
+
+    /* Section dividers inside conversation */
+    .msg-date-divider {
+      text-align: center; font-size: .67rem; color: var(--text-muted);
+      margin: .25rem 0; letter-spacing: .06em;
+    }
+
+    /* Responsive */
+    @media(max-width:768px) {
+      .dash-layout { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; height: auto; overflow: visible; }
+      .dash-inbox { max-height: 280px; border-right: none; border-bottom: 1px solid var(--border-dark); }
+      .dash-stats { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── Nav ──────────────────────────────────────────────────── -->
+  <nav class="dash-nav" role="navigation" aria-label="Dashboard navigation">
+    <div class="dash-nav__brand">Salón <span>Aura</span> — Operator Dashboard</div>
+    <div style="display:flex;align-items:center;gap:1.5rem;">
+      <span class="dash-nav__meta" id="dash-clock"></span>
+      <a href="index.html" class="dash-nav__link">← Public site</a>
+    </div>
+  </nav>
+
+  <!-- ── Stats bar ────────────────────────────────────────────── -->
+  <div class="dash-stats" role="region" aria-label="Today's summary">
+    <div class="stat-card">
+      <div class="stat-card__label">Today's Bookings</div>
+      <div class="stat-card__value" id="stat-today">3</div>
+      <div class="stat-card__sub" id="stat-today-sub">Confirmed</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Tomorrow</div>
+      <div class="stat-card__value" id="stat-tomorrow">2</div>
+      <div class="stat-card__sub">Upcoming</div>
+    </div>
+    <div class="stat-card stat-card--alert">
+      <div class="stat-card__label">Needs Human</div>
+      <div class="stat-card__value" id="stat-human">1</div>
+      <div class="stat-card__sub">Awaiting reply</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-card__label">Active Channels</div>
+      <div class="stat-card__value">2</div>
+      <div class="stat-card__sub">Web · WhatsApp (demo)</div>
+    </div>
+  </div>
+
+  <!-- ── Main layout ───────────────────────────────────────────── -->
+  <div class="dash-layout">
+
+    <!-- ── Inbox sidebar ──────────────────────────────────────── -->
+    <aside class="dash-inbox" role="complementary" aria-label="Conversation inbox">
+
+      <!-- Needs Human queue -->
+      <div class="inbox-section-label inbox-section-label--alert">🔴 Needs Human · 1</div>
+      <div class="inbox-thread" id="thread-human" data-thread="human" role="button" tabindex="0" aria-label="Open conversation: needs human">
+        <div class="inbox-thread__avatar inbox-thread__avatar--alert">MR</div>
+        <div class="inbox-thread__body">
+          <div class="inbox-thread__top">
+            <span class="inbox-thread__name">María Rodríguez</span>
+            <span class="inbox-thread__time">10:47 AM</span>
+          </div>
+          <div class="inbox-thread__preview">"I need to speak to someone about a custom look"</div>
+          <div class="inbox-thread__badges">
+            <span class="badge badge--alert">needs human</span>
+            <span class="badge badge--web">web</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- WhatsApp demo -->
+      <div class="inbox-section-label">💬 WhatsApp · Demo mode</div>
+      <div class="inbox-thread" id="thread-wa" data-thread="wa" role="button" tabindex="0" aria-label="Open WhatsApp demo thread">
+        <div class="inbox-thread__avatar inbox-thread__avatar--wa">SL</div>
+        <div class="inbox-thread__body">
+          <div class="inbox-thread__top">
+            <span class="inbox-thread__name">Sofia López</span>
+            <span class="inbox-thread__time">9:03 AM</span>
+          </div>
+          <div class="inbox-thread__preview">¿Qué servicios de manicura tienen?</div>
+          <div class="inbox-thread__badges">
+            <span class="badge badge--wa">whatsapp</span>
+            <span class="badge">demo mode</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Web conversations -->
+      <div class="inbox-section-label">🌐 Web Chat</div>
+      <div class="inbox-thread" id="thread-web1" data-thread="web1" role="button" tabindex="0" aria-label="Open conversation: Jennifer booking">
+        <div class="inbox-thread__avatar">JP</div>
+        <div class="inbox-thread__body">
+          <div class="inbox-thread__top">
+            <span class="inbox-thread__name">Jennifer Perez</span>
+            <span class="inbox-thread__time">11:15 AM</span>
+          </div>
+          <div class="inbox-thread__preview">Haircut booked for today ✅</div>
+          <div class="inbox-thread__badges">
+            <span class="badge badge--confirmed">confirmed</span>
+            <span class="badge badge--web">web</span>
+          </div>
+        </div>
+      </div>
+      <div class="inbox-thread" id="thread-web2" data-thread="web2" role="button" tabindex="0" aria-label="Open conversation: Carlos color booking">
+        <div class="inbox-thread__avatar">CC</div>
+        <div class="inbox-thread__body">
+          <div class="inbox-thread__top">
+            <span class="inbox-thread__name">Carlos Castillo</span>
+            <span class="inbox-thread__time">9:30 AM</span>
+          </div>
+          <div class="inbox-thread__preview">Color & Highlights — today at 2:00 PM</div>
+          <div class="inbox-thread__badges">
+            <span class="badge badge--confirmed">confirmed</span>
+            <span class="badge badge--web">web</span>
+          </div>
+        </div>
+      </div>
+      <div class="inbox-thread" id="thread-web3" data-thread="web3" role="button" tabindex="0" aria-label="Open conversation: Ana Garcia facial">
+        <div class="inbox-thread__avatar">AG</div>
+        <div class="inbox-thread__body">
+          <div class="inbox-thread__top">
+            <span class="inbox-thread__name">Ana García</span>
+            <span class="inbox-thread__time">8:50 AM</span>
+          </div>
+          <div class="inbox-thread__preview">Facial — today at 11:00 AM</div>
+          <div class="inbox-thread__badges">
+            <span class="badge badge--confirmed">confirmed</span>
+            <span class="badge badge--web">web</span>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ── Right panel ────────────────────────────────────────── -->
+    <main class="dash-panel" id="dash-panel" role="main" aria-label="Conversation detail">
+
+      <!-- Default: empty state; JS swaps in content -->
+      <div class="panel-empty" id="panel-empty">
+        <div class="panel-empty__icon">💬</div>
+        <div class="panel-empty__text">Select a conversation from the inbox to view full history and reply.</div>
+      </div>
+
+      <!-- Bookings + Reminders view (injected by JS, hidden initially) -->
+      <div id="panel-bookings-view" style="display:none; flex:1; flex-direction:column; overflow:hidden;">
+        <div class="dash-tabs" role="tablist" aria-label="Dashboard tabs">
+          <button class="dash-tab active" role="tab" id="tab-bookings-btn" aria-selected="true" aria-controls="tab-bookings">Today's Bookings</button>
+          <button class="dash-tab" role="tab" id="tab-reminders-btn" aria-selected="false" aria-controls="tab-reminders">Tomorrow's Reminders</button>
+        </div>
+        <div id="tab-bookings" role="tabpanel" aria-labelledby="tab-bookings-btn">
+          <div class="bookings-list" id="bookings-list"></div>
+        </div>
+        <div id="tab-reminders" role="tabpanel" aria-labelledby="tab-reminders-btn" style="display:none;">
+          <div class="reminders-list" id="reminders-list"></div>
+        </div>
+      </div>
+
+      <!-- Conversation view (injected by JS, hidden initially) -->
+      <div id="panel-conv-view" style="display:none; flex:1; flex-direction:column; overflow:hidden;">
+        <div class="panel-header" id="panel-header"></div>
+        <div class="panel-messages" id="panel-messages" role="list" aria-label="Conversation messages"></div>
+        <div class="panel-reply" id="panel-reply">
+          <div class="panel-reply__label">📝 Human reply</div>
+          <div class="panel-reply__row">
+            <textarea
+              class="panel-reply__input"
+              id="panel-reply-input"
+              rows="2"
+              placeholder="Type your reply… (Enter to send)"
+              aria-label="Human operator reply"
+            ></textarea>
+            <button class="panel-reply__send" id="panel-reply-send">Send</button>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+  </div><!-- /.dash-layout -->
+
+  <script src="js/catalog.js"></script>
+  <script src="js/booking.js"></script>
+  <script src="js/agent.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    // ── Date helpers ─────────────────────────────────────────────
+    function todayISO() {
+      // Use a fixed "demo today" that's a Tuesday so the salon is open
+      // We derive it relative to actual today, shifting to nearest open day
+      var d = new Date();
+      // Push to next Tuesday-Saturday if today is Sun/Mon
+      while ([0,1].indexOf(d.getDay()) !== -1) {
+        d.setDate(d.getDate() + 1);
+      }
+      return d.toISOString().slice(0, 10);
+    }
+
+    function tomorrowISO(todayStr) {
+      var d = new Date(todayStr + 'T12:00:00');
+      d.setDate(d.getDate() + 1);
+      // Skip to next open day
+      while ([0,1].indexOf(d.getDay()) !== -1) {
+        d.setDate(d.getDate() + 1);
+      }
+      return d.toISOString().slice(0, 10);
+    }
+
+    var TODAY    = todayISO();
+    var TOMORROW = tomorrowISO(TODAY);
+
+    // ── Seed demo bookings ───────────────────────────────────────
+    var SEED = [
+      // Today × 3
+      { id:1, clientName:'Jennifer Perez',  serviceId:'haircut',  staffId:'ana',  date:TODAY,    time:'10:00', durationMin:60,  status:'confirmed', channel:'web',           createdBy:'aura', createdAt:'2026-01-01T10:00:00Z' },
+      { id:2, clientName:'Carlos Castillo', serviceId:'color',    staffId:'luis', date:TODAY,    time:'14:00', durationMin:120, status:'confirmed', channel:'web',           createdBy:'aura', createdAt:'2026-01-01T09:30:00Z' },
+      { id:3, clientName:'Ana García',      serviceId:'facial',   staffId:'ana',  date:TODAY,    time:'11:00', durationMin:75,  status:'confirmed', channel:'web',           createdBy:'aura', createdAt:'2026-01-01T08:50:00Z' },
+      // Tomorrow × 2
+      { id:4, clientName:'Laura Martínez',  serviceId:'manicure', staffId:'ana',  date:TOMORROW, time:'09:00', durationMin:45,  status:'confirmed', channel:'whatsapp-demo', createdBy:'aura', createdAt:'2026-01-01T11:00:00Z' },
+      { id:5, clientName:'Roberto Silva',   serviceId:'blowout',  staffId:'luis', date:TOMORROW, time:'13:00', durationMin:45,  status:'confirmed', channel:'web',           createdBy:'aura', createdAt:'2026-01-01T10:15:00Z' },
+    ];
+    AuraBooking.seedBookings(SEED);
+
+    // ── Demo conversations ────────────────────────────────────────
+    // "needs human" conversation
+    var CONV_HUMAN = [
+      { role:'user',  text:"Hi! I want to get a really special look for my wedding, something custom.", time:'10:40 AM' },
+      { role:'aura',  text:"Hi! I'm Aura ✨ I'd love to help you with a bridal look! Could you tell me which service you'd like to start with — Haircut, Color & Highlights, Blowout & Style or a combination?", time:'10:40 AM' },
+      { role:'user',  text:"It's not just one service. I need a full consultation, custom color and styling. I need to speak to someone about a custom look.", time:'10:47 AM' },
+      { role:'aura',  text:"Of course! I'm flagging this conversation for one of our team members. We'll be with you shortly. 🧡", time:'10:47 AM' },
+      { role:'operator', text:"Hi María! This is Carmen from Salón Aura. I'd love to hear more about your wedding look — when are you available for a quick call?", time:'11:02 AM' },
+    ];
+
+    // Web chat conversations
+    var CONV_WEB1 = [
+      { role:'user',  text:"I'd like to book a haircut for today", time:'11:12 AM' },
+      { role:'aura',  text:"I'd love to help you book! What date works for you?", time:'11:12 AM' },
+      { role:'user',  text:'Today, ' + TODAY, time:'11:13 AM' },
+      { role:'aura',  text:'What time would you prefer? Available slots are every 30 minutes from 9:00 AM to 7:00 PM.', time:'11:13 AM' },
+      { role:'user',  text:'10:00', time:'11:14 AM' },
+      { role:'aura',  text:'Almost there! What name should I put the booking under?', time:'11:14 AM' },
+      { role:'user',  text:'Jennifer Perez', time:'11:14 AM' },
+      { role:'aura',  text:'✅ **Booking confirmed!**\n\n- **Service:** Haircut\n- **Date:** ' + TODAY + '\n- **Time:** 10:00\n- **Staff:** Ana\n- **Name:** Jennifer Perez\n\nSee you then! 💜', time:'11:15 AM',
+        card: true, booking: SEED[0] },
+    ];
+
+    var CONV_WEB2 = [
+      { role:'user',  text:"How much is a color treatment?", time:'9:20 AM' },
+      { role:'aura',  text:"We offer six services: **Haircut** ($55 · 60 min), **Color & Highlights** ($95 · 120 min), **Manicure** ($35 · 45 min), **Pedicure** ($45 · 60 min), **Facial** ($70 · 75 min) and **Blowout & Style** ($40 · 45 min).", time:'9:20 AM' },
+      { role:'user',  text:"I'd like to book color for today at 2pm", time:'9:22 AM' },
+      { role:'aura',  text:'Almost there! What name should I put the booking under?', time:'9:22 AM' },
+      { role:'user',  text:'Carlos Castillo', time:'9:23 AM' },
+      { role:'aura',  text:'✅ **Booking confirmed!**\n\n- **Service:** Color & Highlights\n- **Date:** ' + TODAY + '\n- **Time:** 14:00\n- **Staff:** Luis\n- **Name:** Carlos Castillo\n\nSee you then! 💜', time:'9:23 AM',
+        card: true, booking: SEED[1] },
+    ];
+
+    var CONV_WEB3 = [
+      { role:'user',  text:"Where are you located?", time:'8:45 AM' },
+      { role:'aura',  text:"You'll find us at **2847 SW 8th Street, Miami, FL 33135**. Phone: (305) 555-0192.", time:'8:45 AM' },
+      { role:'user',  text:"I'd like a facial today at 11", time:'8:48 AM' },
+      { role:'aura',  text:'Almost there! What name should I put the booking under?', time:'8:48 AM' },
+      { role:'user',  text:'Ana García', time:'8:49 AM' },
+      { role:'aura',  text:'✅ **Booking confirmed!**\n\n- **Service:** Facial\n- **Date:** ' + TODAY + '\n- **Time:** 11:00\n- **Staff:** Ana\n- **Name:** Ana García\n\nSee you then! 💜', time:'8:50 AM',
+        card: true, booking: SEED[2] },
+    ];
+
+    // WhatsApp demo thread — with live agent
+    var WA_STATE  = AuraAgent.freshState('whatsapp-demo');
+    var WA_CONV   = [
+      { role:'user', text:'Hola! Quiero saber qué servicios de manicura tienen', time:'9:03 AM', sent:true },
+    ];
+    // Pre-process first user message through the live agent
+    (function () {
+      var r1 = AuraAgent.processMessage(WA_CONV[0].text, WA_STATE, AuraBooking);
+      WA_STATE = r1.state;
+      WA_CONV.push({ role:'aura', text: r1.reply, time:'9:03 AM', sent:true });
+    })();
+
+    // ── Thread registry ──────────────────────────────────────────
+    var THREADS = {
+      human: { name:'María Rodríguez', initials:'MR', channel:'web',           conv: CONV_HUMAN, needsHuman:true },
+      wa:    { name:'Sofia López',     initials:'SL', channel:'whatsapp-demo', conv: WA_CONV,    wa:true,  liveAgent: true, state: WA_STATE },
+      web1:  { name:'Jennifer Perez',  initials:'JP', channel:'web',           conv: CONV_WEB1  },
+      web2:  { name:'Carlos Castillo', initials:'CC', channel:'web',           conv: CONV_WEB2  },
+      web3:  { name:'Ana García',      initials:'AG', channel:'web',           conv: CONV_WEB3  },
+    };
+
+    var _activeThread = null;
+
+    // ── Render helpers ───────────────────────────────────────────
+    function esc(s) {
+      return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+    function md(text) {
+      return esc(text)
+        .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g,'<em>$1</em>')
+        .replace(/\n/g,'<br>');
+    }
+    function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+
+    function makeBookingCard(booking) {
+      var svc = AuraCatalog.getService(booking.serviceId);
+      var svcName = svc ? (svc.name.en) : booking.serviceId;
+      var icon    = svc ? svc.icon : '📋';
+      return '<div style="margin-top:.4rem;background:linear-gradient(135deg,rgba(90,45,130,.4),rgba(63,31,99,.6));border:1px solid rgba(245,158,11,.35);border-radius:.75rem;overflow:hidden;min-width:220px;">' +
+        '<div style="display:flex;align-items:center;gap:.5rem;padding:.6rem .85rem;background:rgba(245,158,11,.1);border-bottom:1px solid rgba(245,158,11,.2);">' +
+          '<span style="font-size:1.2rem;">' + icon + '</span>' +
+          '<div><div style="font-weight:700;font-size:.75rem;color:#fbbf24;">Booking Confirmed</div><div style="font-size:.65rem;color:#9b59c4;">#' + booking.id + '</div></div>' +
+          '<span style="margin-left:auto;font-size:.65rem;background:rgba(74,222,128,.15);color:#4ade80;border:1px solid rgba(74,222,128,.3);padding:.1rem .4rem;border-radius:9999px;">✅</span>' +
+        '</div>' +
+        '<div style="padding:.55rem .85rem;display:flex;flex-direction:column;gap:.25rem;">' +
+          '<div style="display:flex;justify-content:space-between;font-size:.74rem;color:#d4a8f0;"><span>Service</span><strong style="color:#ede0fa;">' + esc(svcName) + ' ' + icon + '</strong></div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:.74rem;color:#d4a8f0;"><span>Date</span><strong style="color:#ede0fa;">' + esc(booking.date) + '</strong></div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:.74rem;color:#d4a8f0;"><span>Time</span><strong style="color:#ede0fa;">' + esc(booking.time) + '</strong></div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:.74rem;color:#d4a8f0;"><span>Staff</span><strong style="color:#ede0fa;">' + cap(booking.staffId) + '</strong></div>' +
+          '<div style="display:flex;justify-content:space-between;font-size:.74rem;color:#d4a8f0;"><span>Name</span><strong style="color:#ede0fa;">' + esc(booking.clientName) + '</strong></div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    function renderConvMessage(msg) {
+      // role: 'aura' | 'user' | 'operator'
+      var roleClass = 'panel-msg--' + msg.role;
+      var avClass   = 'panel-msg__av--' + msg.role;
+      var avContent = msg.role === 'aura' ? '✨' : (msg.role === 'operator' ? '👤' : (msg.initials || '?'));
+
+      var html = '<div class="panel-msg ' + roleClass + '" role="listitem">' +
+        '<div class="panel-msg__av ' + avClass + '">' + avContent + '</div>' +
+        '<div>' +
+          '<div class="panel-msg__bubble">' + md(msg.text) + '</div>';
+
+      if (msg.card && msg.booking) {
+        html += makeBookingCard(msg.booking);
+      }
+      html += '<div class="panel-msg__label">' + esc(msg.time || '') + (msg.role === 'operator' ? ' · Operator' : (msg.role === 'aura' ? ' · Aura' : '')) + '</div>' +
+        '</div>' +
+      '</div>';
+      return html;
+    }
+
+    function openThread(id) {
+      var thread = THREADS[id];
+      if (!thread) return;
+      _activeThread = id;
+
+      // Highlight selected in inbox
+      document.querySelectorAll('.inbox-thread').forEach(function (el) {
+        el.classList.toggle('active', el.dataset.thread === id);
+      });
+
+      // Hide bookings view + empty state
+      document.getElementById('panel-empty').style.display = 'none';
+      document.getElementById('panel-bookings-view').style.display = 'none';
+
+      var convView = document.getElementById('panel-conv-view');
+      convView.style.display = 'flex';
+
+      // Header
+      var isWa     = thread.wa;
+      var isAlert  = thread.needsHuman;
+      var avClass  = isWa ? 'panel-header__avatar--wa' : '';
+      var hdr = document.getElementById('panel-header');
+      hdr.innerHTML =
+        '<div class="panel-header__avatar ' + avClass + '">' + esc(thread.initials) + '</div>' +
+        '<div class="panel-header__info">' +
+          '<div class="panel-header__name">' + esc(thread.name) + '</div>' +
+          '<div class="panel-header__meta">' + (isWa ? 'WhatsApp (demo)' : 'Web chat') + ' · ' + (thread.conv.length) + ' messages</div>' +
+          '<div class="panel-header__tags">' +
+            (isAlert ? '<span class="badge badge--alert">needs human</span>' : '') +
+            (isWa    ? '<span class="badge badge--wa">whatsapp</span>' : '<span class="badge badge--web">web</span>') +
+            (isWa    ? '<span class="badge">demo mode — simulated channel, no live WhatsApp API</span>' : '') +
+          '</div>' +
+        '</div>';
+
+      // WhatsApp demo banner
+      var existingBanner = document.querySelector('.wa-demo-banner');
+      if (existingBanner) existingBanner.remove();
+      if (isWa) {
+        var banner = document.createElement('div');
+        banner.className = 'wa-demo-banner';
+        banner.innerHTML = '📱 <strong>demo mode</strong> — simulated channel, no live WhatsApp API. Replies route through the same Aura agent.';
+        convView.insertBefore(banner, document.getElementById('panel-messages'));
+      }
+
+      // Messages
+      var msgContainer = document.getElementById('panel-messages');
+      msgContainer.innerHTML = '';
+      thread.conv.forEach(function (msg) {
+        msgContainer.innerHTML += renderConvMessage(msg);
+      });
+      msgContainer.scrollTop = msgContainer.scrollHeight;
+
+      // Reply box: show for all (human reply is always available)
+      var replyBox = document.getElementById('panel-reply');
+      replyBox.style.display = 'block';
+    }
+
+    // ── Send operator / WhatsApp reply ───────────────────────────
+    document.getElementById('panel-reply-send').addEventListener('click', sendReply);
+    document.getElementById('panel-reply-input').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply(); }
+    });
+
+    function sendReply() {
+      var inp  = document.getElementById('panel-reply-input');
+      var text = (inp.value || '').trim();
+      if (!text || !_activeThread) return;
+      inp.value = '';
+
+      var thread  = THREADS[_activeThread];
+      var now     = new Date().toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' });
+
+      if (thread.liveAgent) {
+        // WhatsApp demo: message goes through Aura agent first, then operator can override
+        var userMsg = { role:'user', text:text, time:now };
+        thread.conv.push(userMsg);
+        document.getElementById('panel-messages').innerHTML += renderConvMessage(userMsg);
+
+        setTimeout(function () {
+          var result = AuraAgent.processMessage(text, thread.state, AuraBooking);
+          thread.state = result.state;
+          var card = result.booking || null;
+          var auraMsg = { role:'aura', text:result.reply, time:now, card:!!card, booking:card };
+          thread.conv.push(auraMsg);
+          document.getElementById('panel-messages').innerHTML += renderConvMessage(auraMsg);
+          document.getElementById('panel-messages').scrollTop = 999999;
+        }, 500);
+      } else {
+        // Human operator reply
+        var opMsg = { role:'operator', text:text, time:now };
+        thread.conv.push(opMsg);
+        document.getElementById('panel-messages').innerHTML += renderConvMessage(opMsg);
+
+        // If this thread was in "needs human" queue, optionally clear the flag
+        if (thread.needsHuman) {
+          thread.needsHuman = false;
+          var humanBadge = document.querySelector('#thread-human .badge--alert');
+          // keep badge for demo visibility
+        }
+      }
+      document.getElementById('panel-messages').scrollTop = 999999;
+    }
+
+    // ── Render bookings tab ──────────────────────────────────────
+    function renderBookingsTab() {
+      var list = document.getElementById('bookings-list');
+      list.innerHTML = '';
+      var todayBookings = AuraBooking.getBookingsForDate(TODAY);
+      if (todayBookings.length === 0) {
+        list.innerHTML = '<div style="color:var(--text-muted);font-size:.85rem;text-align:center;padding:2rem;">No bookings today.</div>';
+        return;
+      }
+      todayBookings.sort(function (a, b) {
+        return a.time.localeCompare(b.time);
+      });
+      todayBookings.forEach(function (b) {
+        var svc = AuraCatalog.getService(b.serviceId);
+        var icon = svc ? svc.icon : '📋';
+        var svcName = svc ? svc.name.en : b.serviceId;
+        list.innerHTML +=
+          '<div class="booking-row">' +
+            '<div class="booking-row__icon">' + icon + '</div>' +
+            '<div class="booking-row__info">' +
+              '<div class="booking-row__name">' + esc(b.clientName) + '</div>' +
+              '<div class="booking-row__meta">' + esc(svcName) + ' · ' + esc(b.channel) + '</div>' +
+            '</div>' +
+            '<div>' +
+              '<div class="booking-row__time">' + esc(b.time) + '</div>' +
+              '<div class="booking-row__staff">' + cap(b.staffId) + '</div>' +
+            '</div>' +
+          '</div>';
+      });
+    }
+
+    // ── Render reminders tab ─────────────────────────────────────
+    function renderRemindersTab() {
+      var list = document.getElementById('reminders-list');
+      list.innerHTML = '';
+      var tmrBookings = AuraBooking.getBookingsForDate(TOMORROW);
+      if (tmrBookings.length === 0) {
+        list.innerHTML = '<div style="color:var(--text-muted);font-size:.85rem;text-align:center;padding:2rem;">No bookings tomorrow.</div>';
+        return;
+      }
+      tmrBookings.sort(function (a, b) { return a.time.localeCompare(b.time); });
+      tmrBookings.forEach(function (b) {
+        var svc = AuraCatalog.getService(b.serviceId);
+        var icon = svc ? svc.icon : '📋';
+        var svcName = svc ? svc.name.en : b.serviceId;
+        list.innerHTML +=
+          '<div class="reminder-row">' +
+            '<div class="reminder-row__icon">' + icon + '</div>' +
+            '<div class="reminder-row__info">' +
+              '<div class="reminder-row__title">🔔 Remind: ' + esc(b.clientName) + '</div>' +
+              '<div class="reminder-row__detail">' + esc(svcName) + ' · ' + TOMORROW + ' at ' + esc(b.time) + ' · ' + cap(b.staffId) + '</div>' +
+            '</div>' +
+          '</div>';
+      });
+    }
+
+    // ── Tab switching ─────────────────────────────────────────────
+    document.getElementById('tab-bookings-btn').addEventListener('click', function () {
+      document.getElementById('tab-bookings').style.display = 'block';
+      document.getElementById('tab-reminders').style.display = 'none';
+      document.getElementById('tab-bookings-btn').classList.add('active');
+      document.getElementById('tab-reminders-btn').classList.remove('active');
+    });
+    document.getElementById('tab-reminders-btn').addEventListener('click', function () {
+      document.getElementById('tab-bookings').style.display = 'none';
+      document.getElementById('tab-reminders').style.display = 'block';
+      document.getElementById('tab-reminders-btn').classList.add('active');
+      document.getElementById('tab-bookings-btn').classList.remove('active');
+    });
+
+    // ── Inbox click / keyboard ───────────────────────────────────
+    document.querySelectorAll('.inbox-thread').forEach(function (el) {
+      el.addEventListener('click', function () {
+        openThread(el.dataset.thread);
+      });
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openThread(el.dataset.thread);
+        }
+      });
+    });
+
+    // ── Stats init ───────────────────────────────────────────────
+    document.getElementById('stat-today').textContent    = AuraBooking.getBookingsForDate(TODAY).length;
+    document.getElementById('stat-tomorrow').textContent = AuraBooking.getBookingsForDate(TOMORROW).length;
+
+    // ── Clock ────────────────────────────────────────────────────
+    function updateClock() {
+      var now = new Date();
+      document.getElementById('dash-clock').textContent =
+        now.toLocaleDateString('en-US', { weekday:'long', month:'short', day:'numeric' }) +
+        ' · ' + now.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' });
+    }
+    updateClock();
+    setInterval(updateClock, 30000);
+
+    // ── Default panel: show bookings ─────────────────────────────
+    renderBookingsTab();
+    renderRemindersTab();
+    document.getElementById('panel-empty').style.display = 'none';
+    var bv = document.getElementById('panel-bookings-view');
+    bv.style.display = 'flex';
+
+    // ── Open "needs human" thread by default ─────────────────────
+    openThread('human');
+
+  })();
+  </script>
+
+</body>
+</html>
