@@ -50,32 +50,6 @@ booking.seedBookings([
   { id:5, clientName:'Roberto Silva',   serviceId:'blowout',  staffId:'luis', date:TOMORROW, time:'13:00', durationMin:45,  status:'confirmed', channel:'web',           createdBy:'aura', createdAt:'2026-01-01T10:15:00Z' },
 ]);
 
-// ── Gemini setup ─────────────────────────────────────────────────────────────
-const GEMINI_KEY = process.env.GEMINI_API_KEY;
-let   geminiModel = null;
-
-if (GEMINI_KEY) {
-  try {
-    const genAI  = new GoogleGenerativeAI(GEMINI_KEY);
-    geminiModel  = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-    console.log('[Aura] Gemini model loaded: gemini-1.5-flash');
-  } catch (err) {
-    console.error('[Aura] Failed to init Gemini:', err.message);
-  }
-} else {
-  console.warn('[Aura] GEMINI_API_KEY not set — /api/chat will return 503');
-}
-
-// ── Express ───────────────────────────────────────────────────────────────────
-const app  = express();
-const PORT = process.env.PORT || 3000;
-
-app.use(cors());
-app.use(express.json());
-
-// Serve the public folder so the same Node process can serve the full site
-app.use(express.static(path.join(__dirname, '..', 'public')));
-
 // ── System prompt ─────────────────────────────────────────────────────────────
 const SYSTEM_PROMPT = `You are Aura, the AI receptionist of Salón Aura, a beauty salon in Miami, FL.
 
@@ -102,6 +76,35 @@ Behaviour rules:
 6. If the client requests a human, say you are flagging the conversation and a team member will follow up.
 7. Never invent bookings; say you are "noting the request" and a staff member will confirm if you are unsure.
 8. Keep replies under 120 words. Use markdown sparingly (**bold** only for key facts).`;
+
+// ── Gemini setup ─────────────────────────────────────────────────────────────
+const GEMINI_KEY = process.env.GEMINI_API_KEY;
+let   geminiModel = null;
+
+if (GEMINI_KEY) {
+  try {
+    const genAI  = new GoogleGenerativeAI(GEMINI_KEY);
+    geminiModel  = genAI.getGenerativeModel({
+      model: 'gemini-flash-lite-latest',
+      systemInstruction: SYSTEM_PROMPT,
+    });
+    console.log('[Aura] Gemini model loaded: gemini-flash-lite-latest');
+  } catch (err) {
+    console.error('[Aura] Failed to init Gemini:', err.message);
+  }
+} else {
+  console.warn('[Aura] GEMINI_API_KEY not set — /api/chat will return 503');
+}
+
+// ── Express ───────────────────────────────────────────────────────────────────
+const app  = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(cors());
+app.use(express.json());
+
+// Serve the public folder so the same Node process can serve the full site
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // ── In-memory conversation history store ─────────────────────────────────────
 // Key: sessionId string; Value: Gemini history array
@@ -142,7 +145,6 @@ app.post('/api/chat', async function (req, res) {
     // Build Gemini chat with history
     const chat = geminiModel.startChat({
       history: session.history,
-      systemInstruction: SYSTEM_PROMPT,
     });
 
     const result = await chat.sendMessage(message);
