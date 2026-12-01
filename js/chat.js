@@ -27,7 +27,7 @@
   // Set RENDER_BACKEND_URL to the Render service URL after Task 20 deploy.
   // Example: 'https://aura-backend-xxxx.onrender.com'
   // Leave as empty string to use auto-detection below.
-  var RENDER_BACKEND_URL = '';  // ← fill in after Render deploy
+  var RENDER_BACKEND_URL = 'https://aura-backend-4yfn.onrender.com';  // ← fill in after Render deploy
 
   var _backendUrl = (function () {
     if (typeof window === 'undefined') return null;
