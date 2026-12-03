@@ -1,9 +1,11 @@
 /**
  * booking.js — Slot logic for Salón Aura
  *
- * Pure functions — no DOM, no fetch, no side effects outside the store.
- * The store is in-memory (array). The browser layer (chat.js / dashboard.js)
- * persists it to localStorage; the Node backend keeps it in process memory.
+ * Pure functions — no DOM, no fetch, no side effects outside the store,
+ * except the explicit persistence helpers below (persist/loadPersisted),
+ * which the browser layer (chat.js / dashboard.js) calls so bookings
+ * survive a page reload (localStorage). The Node backend keeps bookings
+ * in process memory and never calls them.
  *
  * Used by: browser (script tag, after catalog.js) and Node backend (require).
  * No ES module syntax.
@@ -21,6 +23,91 @@
   // ── In-memory store ──────────────────────────────────────────
   var _bookings = [];
   var _nextId   = 1;
+
+  // ── Persistence (browser localStorage) ───────────────────────
+  // Bookings used to live only in memory and were lost on reload
+  // (Sesión 8, defecto b). The browser layer calls persist() after
+  // every mutation and loadPersisted() on start. An optional storage
+  // object can be injected (tests pass a fake); otherwise the global
+  // localStorage is used when available, and the calls are no-ops.
+  var STORAGE_KEY = 'aura_bookings_v1';
+
+  function _storage(customStorage) {
+    if (customStorage) return customStorage;
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) return localStorage;
+    } catch (e) { /* storage unavailable (private mode, SSR) */ }
+    return null;
+  }
+
+  function _isValidBooking(b) {
+    if (!b || typeof b !== 'object') return false;
+    if (typeof b.id !== 'number') return false;
+    var strFields = ['serviceId', 'staffId', 'date', 'time', 'clientName', 'status'];
+    for (var i = 0; i < strFields.length; i++) {
+      if (typeof b[strFields[i]] !== 'string' || !b[strFields[i]]) return false;
+    }
+    return b.status === 'confirmed' || b.status === 'cancelled';
+  }
+
+  /**
+   * Save the current store to localStorage. Returns true on success.
+   * @param {object} [customStorage] — storage-like { setItem } (tests)
+   */
+  function persist(customStorage) {
+    var store = _storage(customStorage);
+    if (!store) return false;
+    try {
+      store.setItem(STORAGE_KEY, JSON.stringify(_bookings));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /**
+   * Restore the store from localStorage (replaces the current store).
+   * Returns true if valid data was found and loaded, false otherwise
+   * (nothing stored, corrupt JSON, or invalid entries — store untouched).
+   * @param {object} [customStorage] — storage-like { getItem } (tests)
+   */
+  function loadPersisted(customStorage) {
+    var store = _storage(customStorage);
+    if (!store) return false;
+    var raw;
+    try {
+      raw = store.getItem(STORAGE_KEY);
+    } catch (e) {
+      return false;
+    }
+    if (!raw) return false;
+    var data;
+    try {
+      data = JSON.parse(raw);
+    } catch (e) {
+      return false;
+    }
+    if (!Array.isArray(data)) return false;
+    for (var i = 0; i < data.length; i++) {
+      if (!_isValidBooking(data[i])) return false;
+    }
+    seedBookings(data);
+    return true;
+  }
+
+  /**
+   * Remove the persisted store from localStorage. Returns true on success.
+   */
+  function clearPersisted(customStorage) {
+    var store = _storage(customStorage);
+    if (!store) return false;
+    try {
+      store.removeItem(STORAGE_KEY);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
 
   // ── Internal helpers ─────────────────────────────────────────
 
@@ -361,6 +448,10 @@
     getBookingsForDate:  getBookingsForDate,
     seedBookings:        seedBookings,
     reset:               reset,
+    persist:             persist,
+    loadPersisted:       loadPersisted,
+    clearPersisted:      clearPersisted,
+    STORAGE_KEY:         STORAGE_KEY,
     // exposed for tests
     _store: function () { return _bookings; },
   };

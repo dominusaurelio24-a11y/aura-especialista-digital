@@ -497,7 +497,13 @@
       { id:4, clientName:'Laura Martínez',  serviceId:'manicure', staffId:'ana',  date:TOMORROW, time:'09:00', durationMin:45,  status:'confirmed', channel:'whatsapp-demo', createdBy:'aura', createdAt:'2026-01-01T11:00:00Z' },
       { id:5, clientName:'Roberto Silva',   serviceId:'blowout',  staffId:'luis', date:TOMORROW, time:'13:00', durationMin:45,  status:'confirmed', channel:'web',           createdBy:'aura', createdAt:'2026-01-01T10:15:00Z' },
     ];
-    AuraBooking.seedBookings(SEED);
+    // Restore bookings saved by the chat (or an earlier dashboard visit)
+    // so they survive a reload (Sesión 8, defecto b); seed the demo data
+    // only on the very first visit, then persist the seed itself.
+    if (!AuraBooking.loadPersisted()) {
+      AuraBooking.seedBookings(SEED);
+      AuraBooking.persist();
+    }
 
     // ── Demo conversations ────────────────────────────────────────
     // "needs human" conversation
@@ -698,6 +704,10 @@
         setTimeout(function () {
           var result = AuraAgent.processMessage(text, thread.state, AuraBooking);
           thread.state = result.state;
+          // Persist after any mutation so bookings survive a reload (defecto b)
+          if (result.booking || result.cancelledBooking || result.rescheduledBooking) {
+            try { AuraBooking.persist(); } catch (e) { /* storage unavailable */ }
+          }
           var card = result.booking || null;
           var auraMsg = { role:'aura', text:result.reply, time:now, card:!!card, booking:card };
           thread.conv.push(auraMsg);
