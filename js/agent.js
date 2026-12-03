@@ -59,6 +59,14 @@
       ],
     },
     {
+      intent: 'lookup',
+      patterns: [
+        /\b(do\s+i\s+have|have\s+i|check\s+my|show\s+my|see\s+my|find\s+my|look\s+up\s+my)\b/i,
+        /\bany\s+booking(s)?\s+(under|for|for\s+me)\b/i,
+        /\b(tengo\s+(una\s+)?(cita|reserva)|tienes?\s+mi\s+(cita|reserva)|ver\s+mi\s+(cita|reserva)|consultar\s+mi\s+(cita|reserva)|revisar\s+mi\s+(cita|reserva)|mi\s+(cita|reserva))\b/i,
+      ],
+    },
+    {
       intent: 'book',
       patterns: [
         /\b(book|reserve|schedule|make)\s+an?\s+(appointment|booking|reserv)/i,
@@ -141,7 +149,7 @@
 
   /**
    * Detect intent from a user message.
-   * Returns one of: 'faq' | 'book' | 'reschedule' | 'cancel' | 'human' | 'other'
+   * Returns one of: 'faq' | 'book' | 'reschedule' | 'cancel' | 'human' | 'lookup' | 'other'
    */
   function detectIntent(message) {
     var msg = (message || '').trim();
@@ -230,17 +238,37 @@
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
   /**
-   * Extract a client name from a message that may also contain a date.
-   * The booking lookup matches by substring, so a date left inside the
-   * name ("Rosa Smith 2026-12-01") never matches — strip ISO dates
-   * (YYYY-MM-DD) and collapse the leftover whitespace first.
-   * Returns '' when the message was date-only (lookup then matches by date).
+   * Extract a client name from a message that may also contain a date
+   * and intent words ("Please cancel my booking for QA Test on
+   * 2026-12-08", "Cancel booking: QA Test, 2026-12-08").
+   * The booking lookup matches by substring, so a date — or the intent
+   * scaffold ("cancel my booking for", "Cancel booking:") or a trailing
+   * comma — left inside the name never matches. Strip ISO dates
+   * (YYYY-MM-DD), punctuation and a leading intent scaffold first.
+   * Name particles (de, del, la…) inside the name are kept.
+   * Returns '' when nothing is left (no details given, or date-only —
+   * lookup then matches by date).
    */
   function extractName(message) {
-    return (message || '')
-      .replace(/\d{4}-\d{2}-\d{2}/g, ' ')
+    var s = (message || '')
+      .replace(/\d{4}-\d{2}-\d{2}/g, ' ')   // ISO dates
+      .replace(/[,;:]/g, ' ')                // punctuation
       .replace(/\s+/g, ' ')
       .trim();
+    // Strip a leading intent scaffold, one layer at a time, so only the
+    // client name is left ("Please cancel my booking for QA Test on"
+    // → "QA Test"; "Cancel booking: QA Test" → "QA Test").
+    s = s
+      .replace(/^(please|por favor)\s+/i, '')
+      .replace(/^(i\s+want\s+to|i\s+need\s+to|quiero|necesito|me\s+gustar[ií]a)\s+/i, '')
+      .replace(/^(cancel|cancelar|cancelling|delete|eliminar|reschedule|reprogramar|cambiar|mover|move|change)\s+/i, '')
+      .replace(/^(my|mi|the|la|el|a|an)\s+/i, '')
+      .replace(/^(booking|appointment|cita|reserva|turno)\s+/i, '')
+      .replace(/^(for|para|on|en|under|de|del|a\s+nombre\s+de)\s+/i, '')
+      .replace(/\s+(for|para|on|en|under)$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return s;
   }
 
   // ── Reply builders ────────────────────────────────────────────────────────
@@ -510,35 +538,41 @@
   function handleCancel(message, state, bookingModule, lang) {
     var t = R[lang];
 
+    // The details may already be in this message — first turn or later
+    // ("Please cancel my booking for QA Test on 2026-12-08"). Try the
+    // lookup first instead of discarding them and asking again.
+    var name = extractName(message);
+    var date = extractDate(message);
+    if (name || date) {
+      var matches = bookingModule.findBookings(name, date || undefined);
+      if (matches.length > 0) {
+        var target = matches[0];
+        var cr = bookingModule.cancelBooking(target.id);
+        if (cr.ok) {
+          var svc = catalog.getService(target.serviceId);
+          return {
+            reply: t.cancelDone(cr.booking, svc),
+            state: resetCancelFlow(state),
+            cancelledBooking: cr.booking,
+          };
+        }
+      }
+      // Details given but nothing matched: if we already asked once,
+      // say so; otherwise ask now (the user may have given a partial
+      // name, e.g. "Quiero cancelar mi cita para otro día").
+      if (state.cancelFlow.awaitingDetails) {
+        return { reply: t.cancelNotFound, state: resetCancelFlow(state) };
+      }
+      state.cancelFlow.awaitingDetails = true;
+      return { reply: t.cancelAskName, state: state };
+    }
+
     if (!state.cancelFlow.awaitingDetails) {
       state.cancelFlow.awaitingDetails = true;
       return { reply: t.cancelAskName, state: state };
     }
 
-    // Extract name from message; date is optional.
-    // The name may arrive together with the date ("Rosa Smith 2026-12-01"):
-    // strip the date out first, otherwise the lookup never matches.
-    var name = extractName(message);
-    var date = extractDate(message);
-    var matches = bookingModule.findBookings(name, date || undefined);
-
-    if (matches.length === 0) {
-      return { reply: t.cancelNotFound, state: resetCancelFlow(state) };
-    }
-
-    // Cancel the first match (in a real product we'd disambiguate)
-    var target = matches[0];
-    var cr = bookingModule.cancelBooking(target.id);
-    if (!cr.ok) {
-      return { reply: t.cancelNotFound, state: resetCancelFlow(state) };
-    }
-
-    var svc = catalog.getService(target.serviceId);
-    return {
-      reply: t.cancelDone(cr.booking, svc),
-      state: resetCancelFlow(state),
-      cancelledBooking: cr.booking,
-    };
+    return { reply: t.cancelNotFound, state: resetCancelFlow(state) };
   }
 
   // ── Reschedule flow ───────────────────────────────────────────────────────
@@ -546,24 +580,30 @@
   function handleReschedule(message, state, bookingModule, lang) {
     var t = R[lang];
 
-    // Step 1: ask for client name to find the booking
+    // Step 1: find the booking to move. The name/date may already be in
+    // this message — try the lookup first instead of discarding them.
     if (!state.rescheduleFlow.targetId) {
+      var name = extractName(message);
+      var date = extractDate(message);
+      if (name || date) {
+        var matches = bookingModule.findBookings(name, date || undefined);
+        if (matches.length > 0) {
+          state.rescheduleFlow.targetId = matches[0].id;
+          return { reply: t.rescheduleAskNew, state: state };
+        }
+        // Nothing matched: if we already asked once, say so; otherwise
+        // ask now (the user may not have given a name yet).
+        if (state.rescheduleFlow.awaitingName) {
+          return { reply: t.cancelNotFound, state: resetRescheduleFlow(state) };
+        }
+      }
+
       if (!state.rescheduleFlow.awaitingName) {
         state.rescheduleFlow.awaitingName = true;
         return { reply: t.cancelAskName, state: state }; // reuse "what name & date?"
       }
 
-      // Try to find the booking (name may arrive together with the date)
-      var name = extractName(message);
-      var date = extractDate(message);
-      var matches = bookingModule.findBookings(name, date || undefined);
-
-      if (matches.length === 0) {
-        return { reply: t.cancelNotFound, state: resetRescheduleFlow(state) };
-      }
-
-      state.rescheduleFlow.targetId = matches[0].id;
-      return { reply: t.rescheduleAskNew, state: state };
+      return { reply: t.cancelNotFound, state: resetRescheduleFlow(state) };
     }
 
     // Step 2: get new date + time
@@ -608,6 +648,58 @@
       state: resetRescheduleFlow(state),
       rescheduledBooking: rs.booking,
     };
+  }
+
+  // ── Lookup flow ("Do I have a booking?") ───────────────────────────────
+  // Answers from the local store, so the widget can confirm a booking
+  // even when the live-AI backend is awake (Gemini never sees the store).
+  // Returns the booking so the caller can render its card.
+
+  function handleLookup(message, state, bookingModule, lang) {
+    var t = R[lang];
+    var name = extractName(message);
+    var date = extractDate(message);
+
+    // A bare question ("Do I have a booking?", "¿Tengo una cita?")
+    // carries no name: strip the question words and, if nothing is
+    // left, treat it as a list-all request.
+    var nameKey = name
+      .replace(/\b(do|does|did|i|have|has|a|an|the|my|booking|appointment|reservation|tengo|tienes|tiene|hay|una|un|cita|reserva|mi|nombre|de|del)\b/gi, ' ')
+      .replace(/[^a-z0-9áéíóúüñ ]/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    // No name and no date: list every active booking.
+    if (!nameKey && !date) {
+      var all = bookingModule.getAllBookings().filter(function (b) { return b.status === 'confirmed'; });
+      if (all.length === 0) {
+        return { reply: (lang === 'es'
+          ? 'No tienes ninguna cita activa en este momento. ¿Te gustaría reservar una?'
+          : 'You have no active bookings right now. Would you like to book one?'), state: state };
+      }
+      var latest = all[all.length - 1];
+      var svcAll = catalog.getService(latest.serviceId);
+      var list = all.map(function (b) {
+        var s = catalog.getService(b.serviceId);
+        return '• ' + (s ? s.name[lang] : b.serviceId) + ' — ' + b.date + ' ' + b.time + ' (' + b.clientName + ')';
+      }).join('\n');
+      var replyAll = (lang === 'es'
+        ? '✅ Sí, tienes ' + all.length + (all.length === 1 ? ' cita activa:\n\n' : ' citas activas:\n\n')
+        : '✅ Yes, you have ' + all.length + (all.length === 1 ? ' active booking:\n\n' : ' active bookings:\n\n')) + list;
+      return { reply: replyAll, state: state, booking: latest };
+    }
+
+    var matches = bookingModule.findBookings(name, date || undefined);
+    if (matches.length === 0) {
+      return { reply: t.cancelNotFound, state: state };
+    }
+
+    var b = matches[0];
+    var svc = catalog.getService(b.serviceId);
+    var reply = (lang === 'es'
+      ? '✅ Sí, tienes una cita activa:\n\n- **Servicio:** ' + svc.name.es + '\n- **Fecha:** ' + b.date + '\n- **Hora:** ' + b.time + '\n- **Estilista:** ' + b.staffId.charAt(0).toUpperCase() + b.staffId.slice(1) + '\n- **Nombre:** ' + b.clientName
+      : '✅ Yes, you have an active booking:\n\n- **Service:** ' + svc.name.en + '\n- **Date:** ' + b.date + '\n- **Time:** ' + b.time + '\n- **Staff:** ' + b.staffId.charAt(0).toUpperCase() + b.staffId.slice(1) + '\n- **Name:** ' + b.clientName);
+    return { reply: reply, state: state, booking: b };
   }
 
   // ── State helpers ─────────────────────────────────────────────────────────
@@ -747,6 +839,13 @@
       result.lang   = lang;
     }
 
+    else if (intent === 'lookup') {
+      result = handleLookup(msg, state, bookingModule, lang);
+      state.intent = null; // one-shot, like FAQ
+      result.intent = intent;
+      result.lang   = lang;
+    }
+
     else {
       // 'other' — honest "I don't know"
       state.intent = null;
@@ -756,10 +855,34 @@
     return result;
   }
 
+  /**
+   * Is this message booking-related — i.e. must it be answered by the
+   * local rule engine (which owns the booking store) instead of the
+   * live-AI backend (which never sees local bookings)?
+   * Used by chat.js to route before trying the backend (Sesión 8,
+   * segunda vuelta): with the backend awake, cancel/lookup/persistence
+   * break when Gemini answers. A message is booking-related when its
+   * fresh intent is book/cancel/reschedule/lookup, or when the
+   * conversation is mid-flow (booking, cancel or reschedule in
+   * progress — the next message is a flow datum, not a fresh intent).
+   */
+  function isBookingRelated(message, state) {
+    var intent = detectIntent(message || '');
+    if (intent === 'book' || intent === 'cancel' || intent === 'reschedule' || intent === 'lookup') return true;
+    if (state) {
+      var bf = state.bookingFlow;
+      if (bf && (bf.serviceId || bf.date || bf.time || bf.clientName)) return true;
+      if (state.cancelFlow && state.cancelFlow.awaitingDetails) return true;
+      if (state.rescheduleFlow && (state.rescheduleFlow.awaitingName || state.rescheduleFlow.targetId)) return true;
+    }
+    return false;
+  }
+
   // ── Public API ────────────────────────────────────────────────────────────
   return {
     detectIntent:    detectIntent,
     detectLang:      detectLang,
+    isBookingRelated: isBookingRelated,
     processMessage:  processMessage,
     freshState:      freshState,
     // Expose sample messages for tests
@@ -780,6 +903,10 @@
       // EN — reschedule
       { message: "I need to reschedule my appointment",    intent: 'reschedule', lang: 'en' },
       { message: "Can I change my booking to Friday?",     intent: 'reschedule', lang: 'en' },
+      // EN — lookup
+      { message: "Do I have a booking?",                   intent: 'lookup',     lang: 'en' },
+      { message: "Do I have an appointment on Friday?",    intent: 'lookup',     lang: 'en' },
+      { message: "Check my booking for QA Test",           intent: 'lookup',     lang: 'en' },
       // EN — human
       { message: "I want to speak to a person",            intent: 'human',      lang: 'en' },
       // ES — book
@@ -793,6 +920,9 @@
       { message: "Necesito cancelar mi cita",             intent: 'cancel',     lang: 'es' },
       // ES — reschedule
       { message: "Quiero cambiar mi cita para otro día",  intent: 'reschedule', lang: 'es' },
+      // ES — lookup
+      { message: "¿Tengo una cita?",                      intent: 'lookup',     lang: 'es' },
+      { message: "¿Tengo una reserva a mi nombre?",       intent: 'lookup',     lang: 'es' },
     ],
   };
 
