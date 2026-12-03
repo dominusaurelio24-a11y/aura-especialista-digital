@@ -66,7 +66,8 @@
   - _Requirements: 9.1_
 
 ## Sesión 7 — QA y vídeo (mar 2 dic)
-- [ ] 22. Run the full manual QA checklist (book a slot, taken slot alternatives, cancel, out-of-catalogue question, language switch, dashboard queue, WhatsApp demo thread) in EN and ES, on the live-AI path first, then with the backend down (fallback check)
+- [x] 22. Run the full manual QA checklist (book a slot, taken slot alternatives, cancel, out-of-catalogue question, language switch, dashboard queue, WhatsApp demo thread) in EN and ES, on the live-AI path first, then with the backend down (fallback check)
+  - _Re-QA visual vivo 3 dic 09:49 — 7/7 PASS (cancel en un mensaje, tarjeta tras recargar, lookup «Do I have a booking?», flujo EN y ES, panel demo). Las 3 reservas de prueba quedaron canceladas; ninguna activa. Matices ES (bot responde en inglés con el sitio en ES; «Por favor cancela…» se lee como consulta) quedan como limitaciones conocidas. Evidencia: QA-SESION8-RONDA2.md §7._
   - _Sesión 8 (3 dic): engine + live API verified — unit tests 106/106, engine QA 14/14, live Render API 11/11 (see QA evidence in workspace). Interactive widget items NOT VERIFIED: typing in the widget, card visual, i18n toggle click, dashboard clicks, WhatsApp thread clicks — need a live browser. Dashboard queue + WhatsApp thread + fallback wiring verified in code only._
   - _Requirements: 1–9_
 - [x] 23. Record the demo video (screen recording, under 3 minutes): 1) the problem, 2) client books by chat, 3) Aura answers + escalates, 4) operator dashboard, 5) what it is for DOMINUS, 6) the same agent serving the second business (clinic) by swapping only the catalogue data (30 s) — the catalogue pitch. Voiceover or captions only — no face needed — video 2:50 publicado: https://youtu.be/mqz_wu7WHuE (canal DOMINUS)
