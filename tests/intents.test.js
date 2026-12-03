@@ -277,6 +277,65 @@ test('cancel with unknown name returns honest error', function () {
   );
 });
 
+// ── Suite 6b: cancel/reschedule with name + date together (Sesión 8, defecto a) ──
+console.log('\n── Cancel/reschedule with name + date ───────────────────────────');
+
+test('EN: cancel works when name and date arrive together', function () {
+  booking.createBooking({
+    clientName: 'Rosa Smith', serviceId: 'manicure',
+    staffId: 'ana', date: '2026-12-01', time: '09:00',
+  });
+
+  var state = agent.freshState();
+  var r1 = agent.processMessage('I need to cancel my appointment', state, booking);
+  state = r1.state;
+  var r2 = agent.processMessage('Rosa Smith 2026-12-01', state, booking);
+  contains(r2.reply, 'cancelled');
+  eq(booking.getAllBookings()[0].status, 'cancelled');
+});
+
+test('ES: cancel works when name and date arrive together', function () {
+  booking.createBooking({
+    clientName: 'Laura Pérez', serviceId: 'facial',
+    staffId: 'ana', date: '2026-12-01', time: '10:00',
+  });
+
+  var state = agent.freshState();
+  var r1 = agent.processMessage('Necesito cancelar mi cita', state, booking);
+  state = r1.state;
+  var r2 = agent.processMessage('Laura Pérez 2026-12-01', state, booking);
+  contains(r2.reply, 'cancelad');
+  eq(booking.getAllBookings()[0].status, 'cancelled');
+});
+
+test('EN: cancel works with date only', function () {
+  booking.createBooking({
+    clientName: 'Rosa Smith', serviceId: 'manicure',
+    staffId: 'ana', date: '2026-12-01', time: '09:00',
+  });
+
+  var state = agent.freshState();
+  var r1 = agent.processMessage('I need to cancel my appointment', state, booking);
+  state = r1.state;
+  var r2 = agent.processMessage('2026-12-01', state, booking);
+  contains(r2.reply, 'cancelled');
+});
+
+test('EN: reschedule finds the booking when name and date arrive together', function () {
+  booking.createBooking({
+    clientName: 'Rosa Smith', serviceId: 'manicure',
+    staffId: 'ana', date: '2026-12-01', time: '09:00',
+  });
+
+  var state = agent.freshState();
+  var r1 = agent.processMessage('I need to reschedule my appointment', state, booking);
+  state = r1.state;
+  var r2 = agent.processMessage('Rosa Smith 2026-12-01', state, booking);
+  contains(r2.reply, 'new date');
+  var r3 = agent.processMessage('2026-12-02 at 11:00', r2.state, booking);
+  contains(r3.reply, 'Rescheduled');
+});
+
 // ── Suite 7: human handoff ────────────────────────────────────────────────────
 console.log('\n── Human handoff ────────────────────────────────────────────────');
 

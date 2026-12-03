@@ -229,6 +229,20 @@
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
+  /**
+   * Extract a client name from a message that may also contain a date.
+   * The booking lookup matches by substring, so a date left inside the
+   * name ("Rosa Smith 2026-12-01") never matches — strip ISO dates
+   * (YYYY-MM-DD) and collapse the leftover whitespace first.
+   * Returns '' when the message was date-only (lookup then matches by date).
+   */
+  function extractName(message) {
+    return (message || '')
+      .replace(/\d{4}-\d{2}-\d{2}/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   // ── Reply builders ────────────────────────────────────────────────────────
 
   /** Build a service list string from the catalog at call time (catalog-agnostic). */
@@ -501,8 +515,10 @@
       return { reply: t.cancelAskName, state: state };
     }
 
-    // Extract name from message; date is optional
-    var name = (message || '').trim();
+    // Extract name from message; date is optional.
+    // The name may arrive together with the date ("Rosa Smith 2026-12-01"):
+    // strip the date out first, otherwise the lookup never matches.
+    var name = extractName(message);
     var date = extractDate(message);
     var matches = bookingModule.findBookings(name, date || undefined);
 
@@ -537,8 +553,8 @@
         return { reply: t.cancelAskName, state: state }; // reuse "what name & date?"
       }
 
-      // Try to find the booking
-      var name = (message || '').trim();
+      // Try to find the booking (name may arrive together with the date)
+      var name = extractName(message);
       var date = extractDate(message);
       var matches = bookingModule.findBookings(name, date || undefined);
 
