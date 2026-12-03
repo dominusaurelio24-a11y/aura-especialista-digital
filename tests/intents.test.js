@@ -46,8 +46,8 @@ function contains(str, sub, msg) {
   );
 }
 
-// ── Suite 1: 20 sample messages ───────────────────────────────────────────────
-console.log('\n── 20 sample messages (intent + lang) ───────────────────────────');
+// ── Suite 1: sample messages ───────────────────────────────────────────────
+console.log('\n── Sample messages (intent + lang) ────────────────────────────');
 
 agent.SAMPLE_MESSAGES.forEach(function (sample, i) {
   test(
@@ -487,6 +487,98 @@ test('routing: mid-cancel wait stays local', function () {
   s.intent = 'cancel';
   s.cancelFlow.awaitingDetails = true;
   ok(agent.isBookingRelated('QA Test, 2026-12-08', s));
+});
+
+// ── Suite 6f: Spanish nuances (Sesión 8, tercera vuelta) ───────────────────
+// Live re-QA (3 dic 09:49, §7): (a) with the site in ES the booking
+// replies stayed in English — the agent locked its language on the
+// first (English) message and the widget never passed the site
+// language; (b) "Por favor cancela mi reserva de…" was read as lookup.
+console.log('\n── Spanish nuances (round 3) ────────────────────────────────────');
+
+test('ES: natural cancel phrasings detect as cancel, not lookup', function () {
+  eq(agent.detectIntent('Por favor cancela mi reserva de Prueba QA 3 el 2026-12-10'), 'cancel');
+  eq(agent.detectIntent('Cancela mi cita, por favor'), 'cancel');
+  eq(agent.detectIntent('Quiero cancelar mi reserva del 2026-12-10'), 'cancel');
+  eq(agent.detectIntent('Anula mi cita del jueves'), 'cancel');
+  eq(agent.detectIntent('Cancelo mi reserva, por favor'), 'cancel');
+});
+
+test('ES: lookup phrasings still detect as lookup (no false positive)', function () {
+  eq(agent.detectIntent('¿Tengo una reserva?'), 'lookup');
+  eq(agent.detectIntent('Ver mi reserva'), 'lookup');
+  eq(agent.detectIntent('¿Tengo una cita a mi nombre?'), 'lookup');
+});
+
+test('ES: natural cancel in ONE message cancels at once, in Spanish', function () {
+  booking.createBooking({
+    clientName: 'Prueba QA 3', serviceId: 'facial',
+    staffId: 'ana', date: '2026-12-10', time: '14:00',
+  });
+
+  var state = agent.freshState();
+  var r = agent.processMessage('Por favor cancela mi reserva de Prueba QA 3 el 2026-12-10', state, booking);
+  eq(r.intent, 'cancel');
+  contains(r.reply, 'cancelad');
+  eq(booking.getAllBookings()[0].status, 'cancelled');
+});
+
+test('site language hint: EN session answers booking in ES when site=ES', function () {
+  // Same session as the live re-QA: English turns first, then the
+  // site switches to ES and the user writes in Spanish.
+  var state = agent.freshState();
+  var r1 = agent.processMessage("I'd like to book a manicure", state, booking);
+  state = r1.state;
+  agent.processMessage('2026-12-09', state, booking);
+  agent.processMessage('11:00', state, booking);
+  var rName = agent.processMessage('QA Test 2', state, booking);
+  state = rName.state;
+  contains(rName.reply, 'Booking confirmed');
+
+  // Site switches to ES; the widget passes the site language as a hint.
+  var r2 = agent.processMessage(
+    'Quiero reservar un facial para Prueba QA 3 el 2026-12-10 a las 14:00 con Ana',
+    state, booking, 'es');
+  state = r2.state;
+  eq(r2.lang, 'es');
+  contains(r2.reply, 'nombre');
+
+  var r3 = agent.processMessage('Prueba QA 3', state, booking, 'es');
+  state = r3.state;
+  contains(r3.reply, 'confirmad');
+  ok(r3.booking, 'Expected booking object');
+
+  var r4 = agent.processMessage('¿Tengo una reserva?', state, booking, 'es');
+  eq(r4.lang, 'es');
+  contains(r4.reply, 'tienes');
+});
+
+test('site language hint: greeting follows the site language', function () {
+  var state = agent.freshState();
+  var r = agent.processMessage('', state, booking, 'es');
+  contains(r.reply, '¡Hola!');
+  eq(r.lang, 'es');
+});
+
+test('site language hint: toggling back to EN switches replies back', function () {
+  // One-shot FAQ intents reset after each turn, so the toggle is
+  // observable without a booking flow locking the intent.
+  var state = agent.freshState();
+  var r1 = agent.processMessage('¿Cuáles son los horarios?', state, booking, 'es');
+  eq(r1.lang, 'es');
+  contains(r1.reply, 'martes');
+  var r2 = agent.processMessage('What are your hours?', state, booking, 'en');
+  eq(r2.lang, 'en');
+  contains(r2.reply, 'Tuesday');
+});
+
+test('no hint: language still detected from the message (old behaviour)', function () {
+  var state = agent.freshState();
+  var r1 = agent.processMessage('Quiero reservar un facial', state, booking);
+  eq(r1.lang, 'es');
+  var state2 = agent.freshState();
+  var r2 = agent.processMessage('What are your hours?', state2, booking);
+  eq(r2.lang, 'en');
 });
 
 // ── Suite 7: human handoff ────────────────────────────────────────────────────

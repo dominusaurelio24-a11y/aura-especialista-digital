@@ -36,6 +36,12 @@
         /\bcancell?\b/i,
         /\bcancelar\b/i,
         /\bcancel(ar)?\s+(mi|my|la|the)?\s*(cita|appointment|reserva|booking)/i,
+        // Conjugated verb + object ("cancela mi reserva", "cancelo mi
+        // cita", "cancel my booking"): the infinitive patterns above
+        // never match these, so lookup's "mi reserva" used to steal
+        // them (re-QA 3 dic 09:49, tercera vuelta).
+        /\bcancel\w*\s+(mi|my|la|el|the)?\s*(cita|reserva|turno|appointment|booking)/i,
+        /\b(cancela|cancelo|cancele|cancelen|anular|anula|anulo|anule)\b/i,
         /\beliminar\s+(mi|la)?\s*(cita|reserva)/i,
         /\bdelete\s+(my\s+)?(appointment|booking)/i,
         /\bquiero\s+cancelar/i,
@@ -261,7 +267,7 @@
     s = s
       .replace(/^(please|por favor)\s+/i, '')
       .replace(/^(i\s+want\s+to|i\s+need\s+to|quiero|necesito|me\s+gustar[ií]a)\s+/i, '')
-      .replace(/^(cancel|cancelar|cancelling|delete|eliminar|reschedule|reprogramar|cambiar|mover|move|change)\s+/i, '')
+      .replace(/^(cancel|cancela|cancelo|cancele|cancelen|cancelar|cancelling|delete|eliminar|anular|anula|anulo|anule|reschedule|reprogramar|cambiar|mover|move|change)\s+/i, '')
       .replace(/^(my|mi|the|la|el|a|an)\s+/i, '')
       .replace(/^(booking|appointment|cita|reserva|turno)\s+/i, '')
       .replace(/^(for|para|on|en|under|de|del|a\s+nombre\s+de)\s+/i, '')
@@ -746,14 +752,29 @@
    * @param {string}        message        — raw user text
    * @param {object}        state          — conversation state (from freshState() or previous turn)
    * @param {object}        bookingModule  — AuraBooking instance
+   * @param {string}        [langHint]     — site language ('en' | 'es') passed by
+   *   the widget (chat.js reads it from AuraI18n). The user toggled it
+   *   explicitly, so it wins over the language locked on the first
+   *   message: without it, a session that started in English keeps
+   *   answering booking questions in English even after the site is
+   *   switched to Spanish (re-QA 3 dic 09:49, tercera vuelta).
+   *   Without a hint (Node/backend), the language is detected from the
+   *   message and locked as before.
    * @returns {{ reply: string, state: object, intent: string, lang: string, booking?: object }}
    */
-  function processMessage(message, state, bookingModule) {
+  function processMessage(message, state, bookingModule, langHint) {
     var msg = (message || '').trim();
 
-    // Detect / lock language on first message
-    var lang = state.lang || detectLang(msg);
-    state.lang = lang;
+    // Detect / lock language on first message — or follow the site
+    // language when the widget passes it.
+    var lang;
+    if (langHint === 'en' || langHint === 'es') {
+      lang = langHint;
+      state.lang = lang;
+    } else {
+      lang = state.lang || detectLang(msg);
+      state.lang = lang;
+    }
 
     var t = R[lang];
 
@@ -923,6 +944,11 @@
       // ES — lookup
       { message: "¿Tengo una cita?",                      intent: 'lookup',     lang: 'es' },
       { message: "¿Tengo una reserva a mi nombre?",       intent: 'lookup',     lang: 'es' },
+      // ES — cancel in natural phrasing (tercera vuelta: these used to
+      // be read as lookup because "mi reserva" matched the lookup rule
+      // before any cancel pattern matched "cancela").
+      { message: "Por favor cancela mi reserva de Prueba QA 3 el 2026-12-10", intent: 'cancel', lang: 'es' },
+      { message: "Cancela mi cita, por favor",           intent: 'cancel',     lang: 'es' },
     ],
   };
 

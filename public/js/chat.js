@@ -55,6 +55,32 @@
     _injectStyles();
     _buildDOM();
     _bindEvents();
+
+    // When the user toggles the site language, sync the agent's locked
+    // language too (tercera vuelta): otherwise a session that started
+    // in English keeps answering booking questions in English even
+    // after the site is switched to Spanish.
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('aura:langchange', function (e) {
+        var l = e && e.detail && e.detail.lang;
+        if ((l === 'en' || l === 'es') && _agentState) _agentState.lang = l;
+      });
+    }
+  }
+
+  /**
+   * The site language from AuraI18n (i18n.js), or null when unavailable.
+   * The widget passes it to the rule engine on every turn so booking
+   * replies follow the language the user chose on the site.
+   */
+  function _siteLang() {
+    try {
+      if (typeof AuraI18n !== 'undefined' && AuraI18n.getCurrentLang) {
+        var l = AuraI18n.getCurrentLang();
+        if (l === 'en' || l === 'es') return l;
+      }
+    } catch (e) { /* i18n unavailable — agent detects from the message */ }
+    return null;
   }
 
   // ── Open / close ──────────────────────────────────────────────
@@ -86,7 +112,7 @@
       // Greeting always comes from the rule-based agent (no need for a backend round-trip)
       setTimeout(function () {
         _showTyping(false);
-        var greetResult = AuraAgent.processMessage('', _agentState, _booking);
+        var greetResult = AuraAgent.processMessage('', _agentState, _booking, _siteLang());
         _agentState = greetResult.state;
         _pushMessage('aura', greetResult.reply);
       }, 700);
@@ -100,7 +126,10 @@
           var active = _booking.getAllBookings().filter(function (b) { return b.status === 'confirmed'; });
           if (active.length > 0) {
             var latest = active[active.length - 1];
-            _pushMessage('aura', "Here's your upcoming booking:", _makeBookingCard(latest));
+            var upcomingText = (_agentState && _agentState.lang === 'es')
+              ? 'Aquí tienes tu próxima cita:'
+              : "Here's your upcoming booking:";
+            _pushMessage('aura', upcomingText, _makeBookingCard(latest));
           }
         } catch (e) { /* no card if the store is unavailable */ }
       }, 1400);
@@ -237,7 +266,7 @@
   function _ruleBasedReply(text, cb) {
     // Small simulated delay for realism
     setTimeout(function () {
-      var result = AuraAgent.processMessage(text, _agentState, _booking);
+      var result = AuraAgent.processMessage(text, _agentState, _booking, _siteLang());
       _agentState = result.state;
       // Persist after any mutation so bookings survive a reload (defecto b)
       if (result.booking || result.cancelledBooking || result.rescheduledBooking) {
@@ -313,27 +342,38 @@
       .replace(/\n/g, '<br>');
   }
 
+  // Booking card labels follow the conversation language (tercera
+  // vuelta): the card used to be hardcoded in English even when the
+  // site — and the reply next to it — were in Spanish.
+  var CARD_LABELS = {
+    en: { confirmed: 'Booking Confirmed', badge: '✅ Confirmed', service: 'Service', date: 'Date', time: 'Time', staff: 'Staff', name: 'Name', price: 'Price' },
+    es: { confirmed: 'Cita Confirmada',   badge: '✅ Confirmada', service: 'Servicio', date: 'Fecha', time: 'Hora', staff: 'Estilista', name: 'Nombre', price: 'Precio' },
+  };
+
   function _makeBookingCard(booking) {
+    var lang = (_agentState && _agentState.lang) || _siteLang() || 'en';
+    if (lang !== 'es') lang = 'en';
+    var L = CARD_LABELS[lang];
     var svc = AuraCatalog.getService(booking.serviceId);
-    var svcName = svc ? svc.name.en : booking.serviceId;
+    var svcName = svc ? (svc.name[lang] || svc.name.en) : booking.serviceId;
     var svcIcon = svc ? svc.icon : '📋';
     var price   = svc ? '$' + svc.priceUSD : '';
 
     return '<div class="aura-card__header">' +
       '<span class="aura-card__icon">' + svcIcon + '</span>' +
       '<div>' +
-        '<div class="aura-card__title">Booking Confirmed</div>' +
+        '<div class="aura-card__title">' + L.confirmed + '</div>' +
         '<div class="aura-card__id">#' + booking.id + '</div>' +
       '</div>' +
-      '<span class="aura-card__badge">✅ Confirmed</span>' +
+      '<span class="aura-card__badge">' + L.badge + '</span>' +
     '</div>' +
     '<div class="aura-card__body">' +
-      '<div class="aura-card__row"><span>Service</span><strong>' + svcName + ' ' + svcIcon + '</strong></div>' +
-      '<div class="aura-card__row"><span>Date</span><strong>' + booking.date + '</strong></div>' +
-      '<div class="aura-card__row"><span>Time</span><strong>' + booking.time + '</strong></div>' +
-      '<div class="aura-card__row"><span>Staff</span><strong>' + _capitalize(booking.staffId) + '</strong></div>' +
-      '<div class="aura-card__row"><span>Name</span><strong>' + booking.clientName + '</strong></div>' +
-      (price ? '<div class="aura-card__row"><span>Price</span><strong>' + price + '</strong></div>' : '') +
+      '<div class="aura-card__row"><span>' + L.service + '</span><strong>' + svcName + ' ' + svcIcon + '</strong></div>' +
+      '<div class="aura-card__row"><span>' + L.date + '</span><strong>' + booking.date + '</strong></div>' +
+      '<div class="aura-card__row"><span>' + L.time + '</span><strong>' + booking.time + '</strong></div>' +
+      '<div class="aura-card__row"><span>' + L.staff + '</span><strong>' + _capitalize(booking.staffId) + '</strong></div>' +
+      '<div class="aura-card__row"><span>' + L.name + '</span><strong>' + booking.clientName + '</strong></div>' +
+      (price ? '<div class="aura-card__row"><span>' + L.price + '</span><strong>' + price + '</strong></div>' : '') +
     '</div>';
   }
 
