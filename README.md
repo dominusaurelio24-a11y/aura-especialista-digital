@@ -12,7 +12,7 @@ Es el Especialista Digital #1 del catálogo **DOMINUS**: la misma plantilla (cat
 
 🌐 **URL pública:** `https://dominusaurelio24-a11y.github.io/aura-especialista-digital/` _(disponible desde la Sesión 6)_
 
-📹 **Video demo:** _(enlace YouTube — disponible desde la Sesión 7)_
+📹 **Video demo:** https://youtu.be/mqz_wu7WHuE _(publicado en la Sesión 7, canal DOMINUS)_
 
 ---
 
@@ -80,7 +80,8 @@ aura-especialista-digital/
 │   └── mcp-aura.js                         # MCP server (stdio)
 ├── tests/
 │   ├── booking.test.js
-│   └── intents.test.js
+│   ├── intents.test.js
+│   └── chat-css.test.js
 ├── LICENSE
 └── README.md
 ```
@@ -89,7 +90,7 @@ aura-especialista-digital/
 
 ## Cómo se usó Kiro
 
-Este proyecto se construyó en **6 sesiones de Kiro IDE**, usando todas las capas de la herramienta:
+Este proyecto se construyó en **6 sesiones de Kiro IDE** (sesiones 1–7: Kiro hizo el grueso, incluidos specs, steering, hooks y MCP), más una **Sesión 8 de revisión final** (3 dic 2026) realizada por Muse como asistencia técnica permitida por las reglas de Kiroween: 3 correcciones con tests (cancelar con nombre + fecha, persistencia de reservas en localStorage, tarjeta de reserva dentro del widget), QA completo en EN/ES (ruta de IA viva y fallback) y revisión final del repo — sin cambiar precios, servicios ni horarios. El producto sigue siendo del participante.
 
 | Herramienta Kiro | Uso |
 |---|---|

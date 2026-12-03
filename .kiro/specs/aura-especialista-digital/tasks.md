@@ -57,7 +57,7 @@
 ## Sesión 6 — Publicación, pulido y segundo negocio (lun 1 dic)
 - [x] 19. Deploy the frontend to GitHub Pages; verify the public URL works with no install
   - _Requirements: 8.3_
-- [ ] 20. Deploy the backend to Render free tier (OBLIGATORIO — added 27 nov: the public demo URL must serve the live-AI path); verify the live-AI path with a free Gemini key
+- [x] 20. Deploy the backend to Render free tier (OBLIGATORIO — added 27 nov: the public demo URL must serve the live-AI path); verify the live-AI path with a free Gemini key — verified live 3 dic (Sesión 8): health `{"status":"ok","gemini":true}`, 11/11 API checks pass
   - _Status 1 dic: `render.yaml` creado (web service `aura-backend`, free, rootDir `server`); pendiente la confirmación de David para conectar la cuenta de Render — paso manual en el dashboard, no se crea ninguna cuenta desde aquí._
   - _Requirements: 7.1_
 - [x] 21. Polish pass: visual review on mobile + desktop, fix contrast and spacing, Halloween-elegant accents
@@ -67,16 +67,17 @@
 
 ## Sesión 7 — QA y vídeo (mar 2 dic)
 - [ ] 22. Run the full manual QA checklist (book a slot, taken slot alternatives, cancel, out-of-catalogue question, language switch, dashboard queue, WhatsApp demo thread) in EN and ES, on the live-AI path first, then with the backend down (fallback check)
+  - _Sesión 8 (3 dic): engine + live API verified — unit tests 106/106, engine QA 14/14, live Render API 11/11 (see QA evidence in workspace). Interactive widget items NOT VERIFIED: typing in the widget, card visual, i18n toggle click, dashboard clicks, WhatsApp thread clicks — need a live browser. Dashboard queue + WhatsApp thread + fallback wiring verified in code only._
   - _Requirements: 1–9_
-- [ ] 23. Record the demo video (screen recording, under 3 minutes): 1) the problem, 2) client books by chat, 3) Aura answers + escalates, 4) operator dashboard, 5) what it is for DOMINUS, 6) the same agent serving the second business (clinic) by swapping only the catalogue data (30 s) — the catalogue pitch. Voiceover or captions only — no face needed
+- [x] 23. Record the demo video (screen recording, under 3 minutes): 1) the problem, 2) client books by chat, 3) Aura answers + escalates, 4) operator dashboard, 5) what it is for DOMINUS, 6) the same agent serving the second business (clinic) by swapping only the catalogue data (30 s) — the catalogue pitch. Voiceover or captions only — no face needed — video 2:50 publicado: https://youtu.be/mqz_wu7WHuE (canal DOMINUS)
   - _Requirements: 8.3_
 - [ ] 23a. Real evidence (added 27 nov, David, before 2 Dec): ask one real salon owner to try the public demo and give one quotable line for the submission text; if none, the video uses the verified real DOMINUS case (Welcome Beauty: no way to book online). Never invent a testimonial
   - _Requirements: 9.3_
-- [ ] 24. Upload the video as public on YouTube; write the submission text + "how Kiro was used" write-up (specs, hooks, MCP, steering, what changed vs vibe coding)
+- [x] 24. Upload the video as public on YouTube; write the submission text + "how Kiro was used" write-up (specs, hooks, MCP, steering, what changed vs vibe coding) — video público en YouTube; texto de envío en Devpost; "how Kiro was used" en README + Devpost
   - _Requirements: 8.3, 9.3_
 
 ## Sesión 8 — Envío (mié 3 – jue 4 dic)
-- [ ] 25. Final review of the repo (license visible, `/.kiro` present and not gitignored, README with run instructions)
+- [x] 25. Final review of the repo (license visible, `/.kiro` present and not gitignored, README with run instructions) — Sesión 8 (3 dic): LICENSE MIT visible, `/.kiro` presente (hooks/settings/specs/steering) y NO en .gitignore, README con instrucciones de ejecución + enlace al video demo
   - _Requirements: 8.1, 8.2_
-- [ ] 26. Submit on Devpost before **Thu 4 Dec, 17:00 Bogotá**: category Frankenstein + Best Demo; Best Startup Project NOT applicable (LinkedIn rejected). Submission text pitches Aura as specialist #1 of the DOMINUS catalogue, with the live-AI demo, the hook + MCP, and the real-business evidence
+- [x] 26. Submit on Devpost before **Thu 4 Dec, 17:00 Bogotá**: category Frankenstein + Best Demo; Best Startup Project NOT applicable (LinkedIn rejected). Submission text pitches Aura as specialist #1 of the DOMINUS catalogue, with the live-AI demo, the hook + MCP, and the real-business evidence — enviado 1 dic 18:41 EST, Devpost ID 1329871, categoría Frankenstein; editable hasta 4 dic 17:00 Bogotá
   - _Requirements: 8.3, 9.3_
