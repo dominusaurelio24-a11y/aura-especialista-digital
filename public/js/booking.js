@@ -395,14 +395,33 @@
   }
 
   /**
+   * Normalize a name for comparison: lowercase, punctuation → space,
+   * collapsed whitespace. ("QA Test," and "QA Test" become the same.)
+   */
+  function normalizeName(s) {
+    return (s || '').toLowerCase().replace(/[^a-z0-9áéíóúüñ ]/gi, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  /**
    * Find a booking by client name and optional date.
    * Returns array of matching confirmed bookings.
+   * Matches when the search text appears as whole word(s) in the stored
+   * name (e.g. first name only — "Maria" matches "Maria Lopez" but
+   * "Ana" does NOT match "Diana Prince") OR when every word of the
+   * stored name appears in the search text (the name arrived inside a
+   * sentence, e.g. "Cancel booking: QA Test" — the extra words don't
+   * matter).
    */
   function findBookings(clientName, date) {
-    var name = (clientName || '').toLowerCase().trim();
+    var name = normalizeName(clientName);
+    var nameTokens = name ? name.split(' ') : [];
     return _bookings.filter(function (b) {
       if (b.status === 'cancelled') return false;
-      var nameMatch = b.clientName.toLowerCase().indexOf(name) !== -1;
+      var stored = normalizeName(b.clientName);
+      var storedTokens = stored ? stored.split(' ') : [];
+      var nameMatch = !name ||
+        (' ' + stored + ' ').indexOf(' ' + name + ' ') !== -1 ||
+        storedTokens.every(function (tok) { return nameTokens.indexOf(tok) !== -1; });
       var dateMatch = date ? b.date === date : true;
       return nameMatch && dateMatch;
     });

@@ -90,6 +90,20 @@
         _agentState = greetResult.state;
         _pushMessage('aura', greetResult.reply);
       }, 700);
+
+      // If a previous visit left active bookings, show the latest one
+      // again (Sesión 8 segunda vuelta, defecto b): after a reload the
+      // chat starts empty, so the booking card must reappear from the
+      // persisted store instead of staying invisible.
+      setTimeout(function () {
+        try {
+          var active = _booking.getAllBookings().filter(function (b) { return b.status === 'confirmed'; });
+          if (active.length > 0) {
+            var latest = active[active.length - 1];
+            _pushMessage('aura', "Here's your upcoming booking:", _makeBookingCard(latest));
+          }
+        } catch (e) { /* no card if the store is unavailable */ }
+      }, 1400);
     }
 
     // If a service hint was given, queue a pre-filled message
@@ -152,8 +166,20 @@
   /**
    * Try the backend first; fall back silently to the rule-based agent.
    * Calls cb(replyText, bookingObject|null).
+   *
+   * Booking intents ALWAYS go to the local rule engine, which owns the
+   * booking store (Sesión 8, segunda vuelta): the live-AI backend never
+   * sees local bookings, so with the backend awake, cancel/lookup and
+   * persistence silently break when Gemini answers instead. Everything
+   * else still tries the backend first.
    */
   function _getReply(text, cb) {
+    if (typeof AuraAgent !== 'undefined' && AuraAgent.isBookingRelated &&
+        AuraAgent.isBookingRelated(text, _agentState)) {
+      _ruleBasedReply(text, cb);
+      return;
+    }
+
     // If we already know the backend is down, go straight to fallback
     if (_backendAlive === false) {
       _ruleBasedReply(text, cb);

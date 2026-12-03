@@ -336,6 +336,159 @@ test('EN: reschedule finds the booking when name and date arrive together', func
   contains(r3.reply, 'Rescheduled');
 });
 
+// ── Suite 6c: live-QA cancel regressions (Sesión 8, segunda vuelta) ──────────
+// The live visual QA (3 dic 09:20-09:27) showed cancel failing 3 times
+// even though the booking existed: the first message's details were
+// discarded, and "Cancel booking: NAME," / "NAME," never matched.
+console.log('\n── Live-QA cancel regressions ───────────────────────────────────────');
+
+test('EN: cancel in ONE message with name+date cancels at once (no ask first)', function () {
+  booking.createBooking({
+    clientName: 'QA Test', serviceId: 'manicure',
+    staffId: 'ana', date: '2026-12-08', time: '10:00',
+  });
+
+  var state = agent.freshState();
+  var r = agent.processMessage('Please cancel my booking for QA Test on 2026-12-08', state, booking);
+  contains(r.reply, 'cancelled');
+  eq(booking.getAllBookings()[0].status, 'cancelled');
+});
+
+test('EN: cancel with "Cancel booking: NAME, DATE" cancels at once', function () {
+  booking.createBooking({
+    clientName: 'QA Test', serviceId: 'manicure',
+    staffId: 'ana', date: '2026-12-08', time: '10:00',
+  });
+
+  var state = agent.freshState();
+  var r = agent.processMessage('Cancel booking: QA Test, 2026-12-08', state, booking);
+  contains(r.reply, 'cancelled');
+  eq(booking.getAllBookings()[0].status, 'cancelled');
+});
+
+test('EN: guided cancel with trailing comma cancels ("QA Test, 2026-12-08")', function () {
+  booking.createBooking({
+    clientName: 'QA Test', serviceId: 'manicure',
+    staffId: 'ana', date: '2026-12-08', time: '10:00',
+  });
+
+  var state = agent.freshState();
+  var r1 = agent.processMessage('I want to cancel my appointment', state, booking);
+  state = r1.state;
+  var r2 = agent.processMessage('QA Test, 2026-12-08', state, booking);
+  contains(r2.reply, 'cancelled');
+  eq(booking.getAllBookings()[0].status, 'cancelled');
+});
+
+test('ES: cancel in ONE message with name+date cancels at once', function () {
+  booking.createBooking({
+    clientName: 'Laura Pérez', serviceId: 'facial',
+    staffId: 'ana', date: '2026-12-01', time: '10:00',
+  });
+
+  var state = agent.freshState();
+  var r = agent.processMessage('Necesito cancelar mi cita de Laura Pérez 2026-12-01', state, booking);
+  contains(r.reply, 'cancelad');
+  eq(booking.getAllBookings()[0].status, 'cancelled');
+});
+
+test('EN: reschedule in ONE message finds the booking at once', function () {
+  booking.createBooking({
+    clientName: 'Rosa Smith', serviceId: 'manicure',
+    staffId: 'ana', date: '2026-12-01', time: '09:00',
+  });
+
+  var state = agent.freshState();
+  var r1 = agent.processMessage('Please reschedule my booking for Rosa Smith on 2026-12-01', state, booking);
+  contains(r1.reply, 'new date');
+  var r2 = agent.processMessage('2026-12-02 at 11:00', r1.state, booking);
+  contains(r2.reply, 'Rescheduled');
+});
+
+// ── Suite 6d: lookup ("Do I have a booking?") ───────────────────────────────
+// The live QA showed the widget answering "unable to check our live
+// booking system" after a reload: the rule engine had no lookup intent
+// and the backend (Gemini) never sees the local store.
+console.log('\n── Lookup ─────────────────────────────────────────────────────────');
+
+test('EN: lookup confirms a booking from the store and returns it (card data)', function () {
+  booking.createBooking({
+    clientName: 'QA Test', serviceId: 'manicure',
+    staffId: 'ana', date: '2026-12-08', time: '10:00',
+  });
+
+  var state = agent.freshState();
+  var r = agent.processMessage('Do I have a booking under QA Test on 2026-12-08?', state, booking);
+  contains(r.reply, '2026-12-08');
+  ok(r.booking, 'Expected the booking back so the widget can render its card');
+  eq(r.booking.clientName, 'QA Test');
+});
+
+test('ES: lookup confirms a booking in Spanish', function () {
+  booking.createBooking({
+    clientName: 'QA Test', serviceId: 'manicure',
+    staffId: 'ana', date: '2026-12-08', time: '10:00',
+  });
+
+  var state = agent.freshState();
+  var r = agent.processMessage('¿Tengo una cita a nombre de QA Test?', state, booking);
+  contains(r.reply, '2026-12-08');
+  ok(r.booking, 'Expected the booking back so the widget can render its card');
+});
+
+test('EN: lookup with no bookings is honest (no invented booking)', function () {
+  var state = agent.freshState();
+  var r = agent.processMessage('Do I have a booking?', state, booking);
+  ok(/no active bookings/i.test(r.reply), 'Expected "no active bookings", got: ' + r.reply);
+  eq(r.booking, undefined);
+});
+
+test('EN: lookup for an unknown name reports not found', function () {
+  booking.createBooking({
+    clientName: 'QA Test', serviceId: 'manicure',
+    staffId: 'ana', date: '2026-12-08', time: '10:00',
+  });
+
+  var state = agent.freshState();
+  var r = agent.processMessage('Do I have a booking under Nobody Nope?', state, booking);
+  ok(/couldn't find/i.test(r.reply), 'Expected not-found, got: ' + r.reply);
+});
+
+// ── Suite 6e: isBookingRelated (widget routing, chat.js) ────────────────────
+// chat.js routes booking-related messages to the local rule engine
+// instead of the live-AI backend, which never sees local bookings.
+console.log('\n── Widget routing (isBookingRelated) ────────────────────────────');
+
+test('routing: fresh book/cancel/reschedule/lookup go local', function () {
+  var s = agent.freshState();
+  ok(agent.isBookingRelated("I'd like to book a manicure", s));
+  ok(agent.isBookingRelated('Please cancel my booking for QA Test on 2026-12-08', s));
+  ok(agent.isBookingRelated('I need to reschedule my appointment', s));
+  ok(agent.isBookingRelated('Do I have a booking under QA Test?', s));
+});
+
+test('routing: fresh FAQ/human go to the backend, not local', function () {
+  var s = agent.freshState();
+  eq(agent.isBookingRelated('What are your hours?', s), false);
+  eq(agent.isBookingRelated('How much does a facial cost?', s), false);
+  eq(agent.isBookingRelated('I want to speak to a person', s), false);
+});
+
+test('routing: mid-flow data stays local (booking flow in progress)', function () {
+  var s = agent.freshState();
+  s.bookingFlow.serviceId = 'manicure';
+  s.bookingFlow.date = '2026-12-08';
+  ok(agent.isBookingRelated('10:00', s));
+  ok(agent.isBookingRelated('QA Test', s));
+});
+
+test('routing: mid-cancel wait stays local', function () {
+  var s = agent.freshState();
+  s.intent = 'cancel';
+  s.cancelFlow.awaitingDetails = true;
+  ok(agent.isBookingRelated('QA Test, 2026-12-08', s));
+});
+
 // ── Suite 7: human handoff ────────────────────────────────────────────────────
 console.log('\n── Human handoff ────────────────────────────────────────────────');
 

@@ -398,6 +398,33 @@ test('findBookings does not return cancelled bookings', function () {
   eq(results.length, 0);
 });
 
+test('findBookings matches a name inside a sentence (extra words ignored)', function () {
+  booking.createBooking({
+    clientName: 'QA Test', serviceId: 'manicure',
+    staffId: 'ana', date: OPEN_DATE, time: '09:00',
+  });
+  eq(booking.findBookings('Cancel booking: QA Test,').length, 1);
+  eq(booking.findBookings('Please cancel my booking for QA Test on').length, 1);
+});
+
+test('findBookings matches despite trailing comma / punctuation', function () {
+  booking.createBooking({
+    clientName: 'QA Test', serviceId: 'manicure',
+    staffId: 'ana', date: OPEN_DATE, time: '09:00',
+  });
+  eq(booking.findBookings('QA Test,').length, 1);
+  eq(booking.findBookings('QA Test;').length, 1);
+});
+
+test('findBookings does not match a different name that merely contains the search', function () {
+  booking.createBooking({
+    clientName: 'Diana Prince', serviceId: 'manicure',
+    staffId: 'ana', date: OPEN_DATE, time: '09:00',
+  });
+  eq(booking.findBookings('Ana').length, 0);
+  eq(booking.findBookings('Diana').length, 1);
+});
+
 // ── Suite 9: persistence via localStorage (Sesión 8, defecto b) ─────────────
 console.log('\n── Persistence (localStorage) ───────────────────────────────────');
 
