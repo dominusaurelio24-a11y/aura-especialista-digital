@@ -398,6 +398,96 @@ test('findBookings does not return cancelled bookings', function () {
   eq(results.length, 0);
 });
 
+// ── Suite 9: persistence via localStorage (Sesión 8, defecto b) ─────────────
+console.log('\n── Persistence (localStorage) ───────────────────────────────────');
+
+// In-memory fake storage with the same interface as localStorage
+function fakeStorage() {
+  var data = {};
+  return {
+    getItem:    function (k) { return (k in data) ? data[k] : null; },
+    setItem:    function (k, v) { data[k] = String(v); },
+    removeItem: function (k) { delete data[k]; },
+    _data: data,
+  };
+}
+
+test('persist → reset → load restores the same bookings', function () {
+  var store = fakeStorage();
+  booking.createBooking({ clientName: 'Maria Lopez', serviceId: 'haircut', staffId: 'ana', date: OPEN_DATE, time: '09:00' });
+  booking.createBooking({ clientName: 'Carlos Ruiz', serviceId: 'facial', staffId: 'ana', date: OPEN_DATE, time: '11:00' });
+  ok(booking.persist(store), 'persist should succeed');
+  ok(store._data[booking.STORAGE_KEY], 'expected key in storage');
+
+  booking.reset();
+  eq(booking.getAllBookings().length, 0);
+  ok(booking.loadPersisted(store), 'loadPersisted should succeed');
+  var all = booking.getAllBookings();
+  eq(all.length, 2);
+  eq(all[0].clientName, 'Maria Lopez');
+  eq(all[1].serviceId, 'facial');
+});
+
+test('cancelled status survives a reload', function () {
+  var store = fakeStorage();
+  var r = booking.createBooking({ clientName: 'Maria Lopez', serviceId: 'haircut', staffId: 'ana', date: OPEN_DATE, time: '09:00' });
+  booking.cancelBooking(r.booking.id);
+  booking.persist(store);
+
+  booking.reset();
+  ok(booking.loadPersisted(store));
+  eq(booking.getAllBookings()[0].status, 'cancelled');
+  eq(booking.findBookings('Maria').length, 0, 'cancelled booking stays hidden from findBookings');
+});
+
+test('new booking after reload gets a fresh id (no collision)', function () {
+  var store = fakeStorage();
+  booking.createBooking({ clientName: 'Maria Lopez', serviceId: 'haircut', staffId: 'ana', date: OPEN_DATE, time: '09:00' });
+  booking.createBooking({ clientName: 'Carlos Ruiz', serviceId: 'facial', staffId: 'ana', date: OPEN_DATE, time: '11:00' });
+  booking.persist(store);
+
+  booking.reset();
+  ok(booking.loadPersisted(store));
+  var r = booking.createBooking({ clientName: 'Ana Gil', serviceId: 'manicure', staffId: 'ana', date: OPEN_DATE, time: '13:00' });
+  ok(r.ok, 'new booking should be created');
+  eq(r.booking.id, 3, 'expected next id 3, got ' + r.booking.id);
+});
+
+test('loadPersisted returns false and keeps the store empty on corrupt JSON', function () {
+  var store = fakeStorage();
+  store.setItem(booking.STORAGE_KEY, '{not json');
+  eq(booking.loadPersisted(store), false);
+  eq(booking.getAllBookings().length, 0);
+});
+
+test('loadPersisted returns false on non-array payload', function () {
+  var store = fakeStorage();
+  store.setItem(booking.STORAGE_KEY, '{"id":1}');
+  eq(booking.loadPersisted(store), false);
+  eq(booking.getAllBookings().length, 0);
+});
+
+test('loadPersisted returns false when an entry is invalid', function () {
+  var store = fakeStorage();
+  store.setItem(booking.STORAGE_KEY, JSON.stringify([{ id: 1, clientName: 'X' }]));
+  eq(booking.loadPersisted(store), false);
+  eq(booking.getAllBookings().length, 0);
+});
+
+test('loadPersisted returns false when nothing was ever saved', function () {
+  var store = fakeStorage();
+  eq(booking.loadPersisted(store), false);
+  eq(booking.getAllBookings().length, 0);
+});
+
+test('persist/load do not throw without any storage available', function () {
+  // No storage object passed and no global localStorage in this Node run:
+  // both calls must fail closed (false), never throw.
+  eq(booking.persist(), false);
+  eq(booking.loadPersisted(), false);
+  eq(booking.clearPersisted(), false);
+});
+
 // ── Summary ───────────────────────────────────────────────────────────────────
 console.log('\n─────────────────────────────────────────────────────────────────');
 console.log('Results: ' + PASS + ' passed, ' + FAIL + ' failed');

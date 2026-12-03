@@ -49,6 +49,9 @@
   function init() {
     _booking     = AuraBooking;
     _agentState  = AuraAgent.freshState('web');
+    // Restore bookings saved in a previous visit (Sesión 8, defecto b).
+    // If nothing was saved (or it is corrupt), start with an empty store.
+    try { _booking.loadPersisted(); } catch (e) { /* start empty */ }
     _injectStyles();
     _buildDOM();
     _bindEvents();
@@ -210,6 +213,10 @@
     setTimeout(function () {
       var result = AuraAgent.processMessage(text, _agentState, _booking);
       _agentState = result.state;
+      // Persist after any mutation so bookings survive a reload (defecto b)
+      if (result.booking || result.cancelledBooking || result.rescheduledBooking) {
+        try { _booking.persist(); } catch (e) { /* storage unavailable */ }
+      }
       cb(result.reply, result.booking || null);
     }, 600 + Math.random() * 400);
   }
