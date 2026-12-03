@@ -437,12 +437,14 @@
       '.aura-chat__messages::-webkit-scrollbar{width:4px;}',
       '.aura-chat__messages::-webkit-scrollbar-track{background:transparent;}',
       '.aura-chat__messages::-webkit-scrollbar-thumb{background:rgba(154,89,196,.3);border-radius:2px;}',
-      /* Message rows */
-      '.aura-msg{display:flex;gap:.5rem;max-width:100%;align-items:flex-start;}',
+      /* Message rows — wrap so a booking card drops to its own line
+         instead of squeezing beside the bubble and overflowing the
+         widget (Sesión 8, defecto c: clinic card overflow). */
+      '.aura-msg{display:flex;gap:.5rem;max-width:100%;align-items:flex-start;flex-wrap:wrap;min-width:0;}',
       '.aura-msg--aura{align-self:flex-start;}',
       '.aura-msg--user{flex-direction:row-reverse;align-self:flex-end;}',
       '.aura-msg__avatar{width:28px;height:28px;background:linear-gradient(135deg,#5a2d82,#f59e0b);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.8rem;flex-shrink:0;margin-top:2px;}',
-      '.aura-msg__bubble{max-width:280px;padding:.6rem .9rem;border-radius:1rem;font-size:.85rem;line-height:1.55;word-break:break-word;}',
+      '.aura-msg__bubble{max-width:280px;min-width:0;padding:.6rem .9rem;border-radius:1rem;font-size:.85rem;line-height:1.55;word-break:break-word;}',
       '.aura-msg--aura .aura-msg__bubble{background:var(--color-plum-700,#3f1f63);border:1px solid rgba(154,89,196,.2);color:#ede0fa;border-bottom-left-radius:.25rem;}',
       '.aura-msg--user .aura-msg__bubble{background:var(--color-amber-400,#fbbf24);color:#1a0a2e;font-weight:500;border-bottom-right-radius:.25rem;}',
       /* Typing indicator */
@@ -453,16 +455,19 @@
       '.aura-typing__dot:nth-child(2){animation-delay:.2s;}',
       '.aura-typing__dot:nth-child(3){animation-delay:.4s;}',
       '@keyframes aura-bounce{0%,60%,100%{opacity:.3;transform:translateY(0);}30%{opacity:1;transform:translateY(-4px);}}',
-      /* Booking card */
-      '.aura-booking-card{margin-top:.5rem;background:linear-gradient(135deg,rgba(90,45,130,.4),rgba(63,31,99,.6));border:1px solid rgba(245,158,11,.35);border-radius:.875rem;overflow:hidden;width:100%;max-width:280px;}',
-      '.aura-card__header{display:flex;align-items:center;gap:.6rem;padding:.7rem .9rem;background:rgba(245,158,11,.12);border-bottom:1px solid rgba(245,158,11,.2);}',
+      /* Booking card — own flex line (flex:1 1 100% with wrap), aligned
+         under the bubble (margin-left = avatar 28px + gap .5rem), never
+         wider than the bubble (max-width 280px), shrinkable to fit
+         narrow screens (min-width:0). */
+      '.aura-booking-card{margin-top:.5rem;margin-left:36px;background:linear-gradient(135deg,rgba(90,45,130,.4),rgba(63,31,99,.6));border:1px solid rgba(245,158,11,.35);border-radius:.875rem;overflow:hidden;width:100%;max-width:280px;min-width:0;flex:1 1 100%;box-sizing:border-box;}',
+      '.aura-card__header{display:flex;align-items:center;gap:.6rem;padding:.7rem .9rem;background:rgba(245,158,11,.12);border-bottom:1px solid rgba(245,158,11,.2);flex-wrap:wrap;}',
       '.aura-card__icon{font-size:1.3rem;}',
       '.aura-card__title{font-weight:700;font-size:.8rem;color:#fbbf24;}',
       '.aura-card__id{font-size:.7rem;color:#9b59c4;}',
       '.aura-card__badge{margin-left:auto;font-size:.7rem;background:rgba(74,222,128,.15);color:#4ade80;border:1px solid rgba(74,222,128,.3);padding:.15rem .5rem;border-radius:9999px;white-space:nowrap;}',
       '.aura-card__body{padding:.6rem .9rem;display:flex;flex-direction:column;gap:.3rem;}',
-      '.aura-card__row{display:flex;justify-content:space-between;font-size:.78rem;color:#d4a8f0;}',
-      '.aura-card__row strong{color:#ede0fa;}',
+      '.aura-card__row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.2rem .75rem;font-size:.78rem;color:#d4a8f0;}',
+      '.aura-card__row strong{color:#ede0fa;overflow-wrap:anywhere;min-width:0;text-align:right;}',
       /* Footer */
       '.aura-chat__footer{padding:.75rem 1rem;border-top:1px solid rgba(154,89,196,.2);flex-shrink:0;}',
       '.aura-chat__input-row{display:flex;gap:.5rem;}',
